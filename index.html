@@ -570,7 +570,7 @@ table.datos tbody tr:hover{background:transparent}
 .leyenda{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 4px 0;font-size:12.5px;color:var(--texto-suave)}
 .leyenda span{display:inline-flex;align-items:center;gap:5px}
 .leyenda i{width:8px;height:8px;border-radius:50%;display:inline-block}
-.c-falta{background:#FF3B30}.c-retardo{background:#FF9F0A}.c-just{background:#0A84FF}
+.c-asistio{background:#34C759}.c-falta{background:#FF3B30}.c-retardo{background:#FF9F0A}.c-just{background:#0A84FF}
 
 /* ---------- Siluetas de carga ------------------------------------------ */
 .silueta{background:var(--capa);border-radius:var(--radio-g);position:relative;overflow:hidden}
@@ -1623,10 +1623,15 @@ async function verAsistencia(){
   const hoy = new Date();
   const mesDe = f => String(f).slice(0, 7);
   const actual = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}`;
-  const meses = [...new Set([...d.map(x => mesDe(x.fecha)), actual])].sort();
-  // del primer mes con registro al actual, sin huecos
+  // Se puede ir hacia atrás hasta el inicio del semestre (agosto o febrero),
+  // o hasta el primer día registrado si es anterior
+  const mesHoy = hoy.getMonth() + 1;
+  const inicioSem = mesHoy >= 8 ? `${hoy.getFullYear()}-08`
+                  : mesHoy === 1 ? `${hoy.getFullYear() - 1}-08` : `${hoy.getFullYear()}-02`;
+  const conDatos = [...d.map(x => mesDe(x.fecha)), ...(r.dias_clase || []).map(mesDe)].sort();
+  const desde = conDatos.length && conDatos[0] < inicioSem ? conDatos[0] : inicioSem;
   const todos = [];
-  let [yy, mm] = meses[0].split('-').map(Number);
+  let [yy, mm] = desde.split('-').map(Number);
   while(todos.length < 36){
     const k = `${yy}-${String(mm).padStart(2, '0')}`;
     todos.push(k);
@@ -1634,12 +1639,13 @@ async function verAsistencia(){
     mm++; if(mm > 12){ mm = 1; yy++; }
   }
   if(!asisMes || !todos.includes(asisMes)) asisMes = actual;
-  pintarAsistencia(res, d, todos);
+  pintarAsistencia(res, d, todos, r.dias_clase || []);
 }
 
-function pintarAsistencia(res, d, meses){
+function pintarAsistencia(res, d, meses, diasClase = []){
   const pct = Number(res.porcentaje_asistencia);
   const porDia = new Map(d.map(x => [String(x.fecha).slice(0, 10), x]));
+  const huboClase = new Set(diasClase.map(f => String(f).slice(0, 10)));
   const [y, m] = asisMes.split('-').map(Number);
   const primero = new Date(y, m - 1, 1);
   const diasMes = new Date(y, m, 0).getDate();
@@ -1652,7 +1658,7 @@ function pintarAsistencia(res, d, meses){
     const sem = (hueco + dia - 1) % 7;
     const x = porDia.get(iso);
     celdas.push(`<div class="dia${sem >= 5 ? ' finde' : ''}${iso === hoyIso ? ' hoy' : ''}" ${x ? `title="${escapar(x.estado)}"` : ''}>
-      <span>${dia}</span><i class="${x ? PUNTO_INASIST(x.estado) : 'sin'}"></i></div>`);
+      <span>${dia}</span><i class="${x ? PUNTO_INASIST(x.estado) : huboClase.has(iso) ? 'c-asistio' : 'sin'}"></i></div>`);
   }
   const iMes = meses.indexOf(asisMes);
   const nombreMes = primerMayuscula(primero.toLocaleDateString('es-MX', {month:'long', year:'numeric'}));
@@ -1684,10 +1690,10 @@ function pintarAsistencia(res, d, meses){
         ${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => `<div class="dsem">${x}</div>`).join('')}
         ${celdas.join('')}
       </div>
-      <div class="leyenda"><span><i class="c-falta"></i>Falta</span><span><i class="c-retardo"></i>Retardo</span><span><i class="c-just"></i>Justificada</span></div>
+      <div class="leyenda">${diasClase.length ? '<span><i class="c-asistio"></i>Asistió</span>' : ''}<span><i class="c-falta"></i>Falta</span><span><i class="c-retardo"></i>Retardo</span><span><i class="c-just"></i>Justificada</span></div>
     </div>
 
-    <div class="etiqueta-seccion">${delMes.length ? 'Este mes' : 'Mis inasistencias'}</div>
+    <div class="etiqueta-seccion">${delMes.length ? 'Inasistencias de ' + escapar(nombreMes.toLowerCase()) : 'Todas mis inasistencias'}</div>
     ${d.length ? `
     <div class="lista">
       ${(delMes.length ? delMes : d).map(x => `<div class="fila" style="cursor:default">
@@ -1699,7 +1705,7 @@ function pintarAsistencia(res, d, meses){
       Si una falta debería estar justificada, presenta tu comprobante en Control Escolar.</p>
    </div>`;
 
-  const mover = k => { asisMes = meses[iMes + k]; pintarAsistencia(res, d, meses); };
+  const mover = k => { asisMes = meses[iMes + k]; pintarAsistencia(res, d, meses, diasClase); };
   $('#mesAntes').addEventListener('click', () => mover(-1));
   $('#mesDespues').addEventListener('click', () => mover(1));
 }
