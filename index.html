@@ -1392,7 +1392,8 @@ function anilloSVG(pct, color, tam = 104){
     <circle cx="${tam/2}" cy="${tam/2}" r="${r}" fill="none" stroke="${color}" stroke-width="12" stroke-linecap="round"
       stroke-dasharray="${d.toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 ${tam/2} ${tam/2})"/></svg>`;
 }
-const colorAsistencia = p => p === null ? 'var(--relleno)' : p < 80 ? '#FF3B30' : p < 90 ? '#FF9F0A' : 'var(--acento)';
+// Verde fijo: con un tema rojo, una buena asistencia no debe verse como alerta
+const colorAsistencia = p => p === null ? 'var(--relleno)' : p < 80 ? '#FF3B30' : p < 90 ? '#FF9F0A' : '#34C759';
 
 async function verInicio(){
   // Los documentos se piden siempre frescos: su estado cambia cuando
@@ -1439,6 +1440,7 @@ async function verInicio(){
       <h1>Hola, ${escapar(tituloPropio(String(a.nombres || '').split(/\s+/)[0]))}</h1>
       <p>${escapar(grupo)}${carrera ? ' · ' + escapar(tituloPropio(carrera)) : ''}</p>
     </div>
+    ${tarjetaTema()}
 
     <div class="widgets">
       <button class="widget" data-ir="asistencia" aria-label="Asistencia: ${porcAsis ?? 'sin registro'} por ciento">
@@ -2611,83 +2613,90 @@ function cintaSVG(c){
 
 // portal: 'alumno' o 'panel'
 function aplicarTema(clave, portal){
+  // Versión iOS: el tema cambia el color de acento, pone una insignia en el
+  // ícono de la entrada, una etiqueta con el saludo y una tarjeta de temporada
+  // en Inicio. Sin banderines ni lluvia de figuras sobre el contenido.
   document.getElementById('estiloTema')?.remove();
-  document.querySelectorAll('.cinta-tema, .saludo-tema, .particulas-tema').forEach(x => x.remove());
+  document.querySelectorAll('.cinta-tema, .saludo-tema, .particulas-tema, .insignia-tema').forEach(x => x.remove());
   document.body.removeAttribute('data-tema');
   const t = TEMAS[clave];
   if(!t) return;
 
   document.body.setAttribute('data-tema', clave);
+  const [c1, c2, c3] = t.cinta;
   const estilo = document.createElement('style');
   estilo.id = 'estiloTema';
   estilo.textContent = `
-    /* El tema cambia el color de la marca (menú, botones, pestañas, fondos
-       oscuros). El verde de los indicadores («bien», aprobado) no cambia,
-       para que un dato bueno nunca se vea como alerta. */
+    /* El verde de los indicadores («bien», aprobado) no cambia, para que un
+       dato bueno nunca se vea como alerta. */
     :root{--marca:${t.verde};--verde-hondo:${t.hondo};--verde-tinta:${t.tinta};--verde-medio:${t.medio}}
-    a{color:var(--marca)}
-    .menu button.activo{background:var(--marca)}
-    .boton:not(.tenue):not(.peligro){background:var(--marca)}
-    .boton:not(.tenue):not(.peligro):hover{background:var(--marca);filter:brightness(.88)}
-    .pestanas button.activo{color:var(--marca);border-bottom-color:var(--marca)}
-    .activar-avisos{border-left-color:var(--marca)}
-    .campana.con{color:var(--marca);border-color:var(--marca)}
-    .cinta-tema{position:absolute;left:0;right:0;height:18px;pointer-events:none;z-index:2;
-      background:${cintaSVG(t.cinta)} repeat-x 0 0 / 72px 18px}
-    .barra .cinta-tema{bottom:-18px}
-    .acceso-marca .cinta-tema, .acceso-caja .cinta-tema{top:0}
-    .saludo-tema{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;
-      background:${t.verde}14;color:${t.verde};border:1px solid ${t.verde}40;font-size:12.5px;font-weight:650;white-space:nowrap}
-    .acceso-marca .saludo-tema{margin-top:18px;background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.3);font-size:14px}
-    .acceso-caja .saludo-tema{margin:0 auto 14px;display:flex;width:max-content}
-    .particulas-tema{position:fixed;inset:0;pointer-events:none;z-index:70;overflow:hidden}
-    .particulas-tema span{position:absolute;top:-40px;opacity:.75;animation:caerTema linear 2 forwards}
-    @keyframes caerTema{to{transform:translateY(110vh) rotate(200deg)}}
-    @media (max-width:760px){.barra .saludo-tema{display:none}}
+    .saludo-tema{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;font-size:13px;font-weight:600;
+      white-space:nowrap;background:color-mix(in srgb,${t.verde} 12%,var(--capa));color:${t.verde};border:none}
+    .acceso-marca .saludo-tema{margin-top:14px}
+    .insignia-tema{position:absolute;top:-8px;right:-10px;width:40px;height:40px;border-radius:50%;background:var(--capa);
+      box-shadow:0 4px 12px rgba(0,0,0,.14);display:flex;align-items:center;justify-content:center;font-size:21px;line-height:1}
+    .tarjeta-tema{margin-top:12px;border-radius:var(--radio-g);padding:14px 16px;display:flex;align-items:center;gap:14px;
+      background:linear-gradient(120deg,color-mix(in srgb,${c1} 16%,var(--capa)),color-mix(in srgb,${c3} 14%,var(--capa)))}
+    .tarjeta-tema .em{width:44px;height:44px;border-radius:12px;background:var(--capa);display:flex;align-items:center;justify-content:center;font-size:24px;flex:none}
+    .tarjeta-tema b{display:block;font-size:16px;font-weight:600}
+    .tarjeta-tema small{display:block;font-size:13px;color:var(--texto-suave)}
+    .tarjeta-tema .franja{display:flex;gap:4px;margin-left:auto;flex:none}
+    .tarjeta-tema .franja i{width:6px;height:28px;border-radius:3px;display:block}
+    @media (prefers-color-scheme:dark){.saludo-tema{color:color-mix(in srgb,${t.verde} 45%,#fff)}}
+    .particulas-tema{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+    .particulas-tema span{position:absolute;top:-30px;opacity:.35;color:${t.verde};animation:caerTema linear 1 forwards}
+    @keyframes caerTema{to{transform:translateY(105vh) rotate(160deg);opacity:0}}
+    @media (max-width:900px){.barra .saludo-tema{display:none}}
     @media (prefers-reduced-motion:reduce){.particulas-tema{display:none}}`;
   document.head.appendChild(estilo);
 
-  const cinta = () => { const c = document.createElement('div'); c.className = 'cinta-tema'; return c; };
   const saludo = () => { const s = document.createElement('span'); s.className = 'saludo-tema';
     s.textContent = `${t.emoji} ${t.saludo}`; return s; };
 
-  // Encabezado del portal o del panel
-  const barra = document.querySelector('.barra');
-  if(barra){
-    barra.style.position = barra.style.position || 'sticky';
-    barra.appendChild(cinta());
-    const titulo = barra.querySelector('h2');
-    if(titulo) titulo.insertAdjacentElement('afterend', saludo());
-  }
-  // Pantalla de entrada
-  const marca = document.querySelector('.acceso-marca');
-  if(marca){ marca.style.position = 'relative'; marca.appendChild(cinta()); marca.appendChild(saludo()); }
-  const caja = portal === 'panel' ? document.querySelector('#acceso .acceso-caja') : null;
-  if(caja){ caja.style.position = 'relative'; caja.style.overflow = 'hidden'; caja.prepend(saludo()); caja.prepend(cinta()); }
+  // Encabezado (en computadora): la etiqueta junto al título
+  const titulo = document.querySelector('.barra h2');
+  if(titulo) titulo.insertAdjacentElement('afterend', saludo());
 
-  // Animación breve (cae dos veces y desaparece). En el panel, solo en la entrada.
-  const enEntrada = document.getElementById('acceso') && getComputedStyle(document.getElementById('acceso')).display !== 'none';
+  // Pantalla de entrada: insignia en el ícono y la etiqueta bajo el nombre
+  const icono = document.querySelector('.acceso-marca .icono-app');
+  if(icono){
+    icono.style.position = 'relative';
+    const ins = document.createElement('span');
+    ins.className = 'insignia-tema'; ins.setAttribute('aria-hidden', 'true'); ins.textContent = t.emoji;
+    icono.appendChild(ins);
+  }
+  const sub = document.querySelector('.acceso-marca .sub');
+  if(sub) sub.insertAdjacentElement('afterend', saludo());
+
+  // Unas cuantas figuras caen una sola vez, tenues y detrás de lo importante
   const animar = temaConfig.animacion !== false && t.particulas.length
-    && (portal === 'alumno' || enEntrada)
     && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   if(animar){
     const caen = document.createElement('div');
     caen.className = 'particulas-tema';
-    for(let i = 0; i < 16; i++){
+    for(let i = 0; i < 9; i++){
       const s = document.createElement('span');
       s.textContent = t.particulas[i % t.particulas.length];
-      s.style.left = (Math.random() * 100) + 'vw';
-      s.style.fontSize = (14 + Math.random() * 12) + 'px';
-      s.style.animationDuration = (8 + Math.random() * 7) + 's';
-      s.style.animationDelay = (Math.random() * 6) + 's';
+      s.style.left = (5 + Math.random() * 90) + 'vw';
+      s.style.fontSize = (12 + Math.random() * 8) + 'px';
+      s.style.animationDuration = (9 + Math.random() * 6) + 's';
+      s.style.animationDelay = (Math.random() * 4) + 's';
       caen.appendChild(s);
     }
     document.body.appendChild(caen);
-    setTimeout(() => caen.remove(), 45000);
+    setTimeout(() => caen.remove(), 20000);
   }
 }
 
-// Se aplica el tema que toca y se reaplica al cambiar de pantalla
+// Tarjeta de temporada para Inicio (vacía si no hay tema)
+function tarjetaTema(){
+  const t = TEMAS[document.body.getAttribute('data-tema')];
+  if(!t) return '';
+  return `<div class="tarjeta-tema"><span class="em" aria-hidden="true">${t.emoji}</span>
+    <span><b>${escapar(t.saludo)}</b><small>${escapar(t.nombre)} · CBTA No. 291</small></span>
+    <span class="franja" aria-hidden="true">${t.cinta.map(c => `<i style="background:${c}"></i>`).join('')}</span></div>`;
+}
+
 function ponerTemaVigente(portal){
   aplicarTema(temaVistaPrevia ?? temaQueToca(temaConfig), portal);
 }
