@@ -906,7 +906,7 @@ async function verTablero(repintado = false){
   // Alumnos activos, por matrícula, con su grupo y nombre para ordenar
   const alumnos = new Map();
   (rAl.ok ? rAl.datos : []).forEach(a => {
-    if(a.activo === false || a.estatus === 'EGRESADO' || a.estatus === 'BAJA') return;
+    if(a.activo === false || a.estatus === 'EGRESADO' || String(a.estatus || '').startsWith('BAJA')) return;
     alumnos.set(String(a.matricula), a);
   });
   if(alumnos.size) filas = filas.filter(f => alumnos.has(String(f.matricula)));
@@ -5624,7 +5624,7 @@ async function armarAsistencia(matriz){
   const ra = await api('listar', {tabla:'alumnos',
     columnas:'id,matricula,apellido_paterno,apellido_materno,nombres,grupo_id,activo,estatus', limite:3000});
   if(!ra.ok){ recado('#recadoAsist', ra.error); return; }
-  const activos = ra.datos.filter(a => a.activo !== false && !['EGRESADO','BAJA'].includes(a.estatus));
+  const activos = ra.datos.filter(a => a.activo !== false && !(a.estatus === 'EGRESADO' || String(a.estatus || '').startsWith('BAJA')));
   const porMatricula = new Map(ra.datos.map(a => [String(a.matricula).trim().toUpperCase(), a]));
   const porId = new Map(ra.datos.map(a => [a.id, a]));
   const nombreDe = a => `${a.apellido_paterno ?? ''} ${a.apellido_materno ?? ''} ${a.nombres ?? ''}`.replace(/\s+/g,' ').trim();
