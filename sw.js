@@ -1,5 +1,5 @@
 /* ============================================================================
-   CBTA No. 291 · Service worker del portal del alumno
+   CBTA No. 291 · Service worker del portal del alumno y del panel
 
    Solo recibe notificaciones. A propósito NO guarda páginas en caché: así,
    cuando se sube una versión nueva del portal, los alumnos la ven de
@@ -25,7 +25,7 @@ self.addEventListener('push', e => {
   }));
 });
 
-// El alumno toca la notificación: se abre el portal en la sección que toca
+// Se toca la notificación: se abre el portal (o el panel) en la sección que toca
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   const destino = new URL((e.notification.data && e.notification.data.url) || './',
@@ -33,8 +33,10 @@ self.addEventListener('notificationclick', e => {
 
   e.waitUntil((async () => {
     const ventanas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    // Los avisos del panel abren el panel; los del alumno, su portal
+    const paraPanel = destino.includes('admin.html');
     for (const v of ventanas) {
-      if (v.url.startsWith(self.registration.scope) && !v.url.includes('admin.html')) {
+      if (v.url.startsWith(self.registration.scope) && v.url.includes('admin.html') === paraPanel) {
         await v.focus();
         if ('navigate' in v) return v.navigate(destino);
         return;
