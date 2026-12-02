@@ -1704,6 +1704,15 @@ function pintarAsistencia(res, d, meses, diasClase = []){
   const iMes = meses.indexOf(asisMes);
   const nombreMes = primerMayuscula(primero.toLocaleDateString('es-MX', {month:'long', year:'numeric'}));
   const delMes = d.filter(x => String(x.fecha).startsWith(asisMes));
+  // Todos los registros del mes: asistencias, retardos, faltas y justificadas
+  const fechasMes = new Set([...diasClase.map(f => String(f).slice(0, 10)), ...delMes.map(x => String(x.fecha).slice(0, 10)),
+    ...Object.keys(asisHoras)].filter(f => f.startsWith(asisMes) && f <= hoyIso));
+  const regMes = [...fechasMes].sort().reverse().map(iso => {
+    const x = porDia.get(iso);
+    const estado = x ? x.estado : 'Asistencia';
+    return {iso, estado, hora: asisHoras[iso] || (x && x.hora ? String(x.hora).slice(0, 5) : null),
+      obs: x?.observaciones || '', k: x ? (SELLO_INASIST[x.estado] || 'espera') : 'va'};
+  });
 
   $('#vista').innerHTML = `
    <div style="max-width:760px">
@@ -1735,16 +1744,15 @@ function pintarAsistencia(res, d, meses, diasClase = []){
       ${detalleDia(porDia, huboClase)}
     </div>
 
-    <div class="etiqueta-seccion">${delMes.length ? 'Inasistencias de ' + escapar(nombreMes.toLowerCase()) : 'Todas mis inasistencias'}</div>
-    ${d.length ? `
+    <div class="etiqueta-seccion">Registros de ${escapar(nombreMes.toLowerCase())}</div>
+    ${regMes.length ? `
     <div class="lista">
-      ${(delMes.length ? delMes : d).map(x => `<div class="fila" style="cursor:default">
-        <span class="tx"><b>${escapar(primerMayuscula(new Date(String(x.fecha).slice(0, 10) + 'T12:00:00').toLocaleDateString('es-MX', {weekday:'long', day:'numeric', month:'long'})))}</b>
-          ${asisHoras[String(x.fecha).slice(0, 10)] ? `<small>Llegó a las ${escapar(hora12(asisHoras[String(x.fecha).slice(0, 10)]))}</small>` : ''}
-          ${x.observaciones ? `<small>${escapar(x.observaciones)}</small>` : ''}</span>
-        <span class="sello ${SELLO_INASIST[x.estado] || 'espera'}">${escapar(x.estado)}</span></div>`).join('')}
-    </div>` : `<div class="recado bien" style="margin-top:0">No tienes ninguna inasistencia en los ${res.dias_registrados} días registrados. ¡Sigue así!</div>`}
-    <p class="pie-nota">Solo se marcan los días en que faltaste o llegaste tarde. Las faltas del día aparecen después de las 2:30 p. m.
+      ${regMes.map(r => `<div class="fila" style="cursor:default">
+        <span class="tx"><b>${escapar(primerMayuscula(new Date(r.iso + 'T12:00:00').toLocaleDateString('es-MX', {weekday:'long', day:'numeric', month:'long'})))}</b>
+          <small>${r.hora ? 'Entrada: ' + escapar(hora12(r.hora)) : /^Falta/.test(r.estado) ? 'Sin registro de entrada' : /^Justificada/.test(r.estado) ? 'Sin registro de entrada' : 'Sin hora registrada'}${r.obs ? ' · ' + escapar(r.obs) : ''}</small></span>
+        <span class="sello ${r.k}">${escapar(r.estado)}</span></div>`).join('')}
+    </div>` : `<div class="recado ojo" style="margin-top:0">No hay registros en este mes.</div>`}
+    <p class="pie-nota">La hora es la de tu registro de entrada en la escuela. Las faltas del día aparecen después de las 2:30 p. m.
       Si una falta debería estar justificada, presenta tu comprobante en Control Escolar.</p>
    </div>`;
 
