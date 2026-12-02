@@ -145,27 +145,6 @@ body.visor .tarjeta:has(#archAsist), body.visor label:has(#selUmbral){display:no
 .avisos-caja .push span{flex:1;line-height:1.35}
 .avisos-caja .push small{display:block;color:var(--texto-suave);font-size:11.5px}
 .avisos-caja .push .boton{white-space:nowrap}
-td.lect{white-space:nowrap}
-.btnLect{display:inline-flex;flex-direction:column;align-items:flex-start;gap:4px;border:none;background:none;padding:2px 0;cursor:pointer;font:inherit;color:inherit;text-align:left}
-.btnLect b{font-size:14px}
-.btnLect small{color:var(--texto-suave);font-size:11.5px}
-.btnLect .barrita{width:96px;height:5px;border-radius:3px;background:var(--linea);overflow:hidden}
-.btnLect .barrita i{display:block;height:100%;background:#34C759;border-radius:3px}
-.btnLect:hover b{color:var(--acento)}
-.lect-cargando{color:var(--texto-suave)}
-.lect-tot{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
-.lect-tot div{background:var(--relleno,#F2F4F0);border-radius:12px;padding:10px 12px}
-.lect-tot b{display:block;font-size:22px}
-.lect-tot small{color:var(--texto-suave);font-size:12px}
-.lect-seg{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
-.lect-seg button{border:1px solid var(--linea);background:none;border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
-.lect-seg button.on{background:var(--acento);border-color:var(--acento);color:#fff}
-.lect-lista{max-height:46vh;overflow-y:auto;border:1px solid var(--linea);border-radius:12px}
-.lect-lista table{width:100%;border-collapse:collapse;font-size:13px}
-.lect-lista td,.lect-lista th{padding:7px 10px;border-bottom:1px solid var(--linea);text-align:left}
-.lect-lista th{position:sticky;top:0;background:var(--capa,#fff);font-size:12px;color:var(--texto-suave);font-weight:600}
-.lect-lista .tag{font-size:11px;padding:1px 6px;border-radius:6px;background:#FFE9E7;color:#C0392B;margin-left:6px}
-.lect-lista .tag.gris{background:#EEF0EC;color:var(--texto-suave)}
 .menu button .cuenta{margin-left:auto;background:var(--rojo);color:#fff;font-size:11px;font-weight:700;
   border-radius:9px;padding:1px 7px;min-width:18px;text-align:center}
 .barra .yo b{display:block;font-size:13px}
@@ -1942,11 +1921,10 @@ async function verCatalogo(tabla){
         <div class="tabla-marco">
           <table class="datos">
             <thead><tr><th style="width:40px"><input type="checkbox" id="chkTodos"></th>
-              ${camposTabla.map((c,i) => `<th>${escapar(c.r)}</th>${tabla === 'avisos' && i === 0 ? '<th>Lo vieron</th>' : ''}`).join('')}<th></th></tr></thead>
+              ${camposTabla.map(c => `<th>${escapar(c.r)}</th>`).join('')}<th></th></tr></thead>
             <tbody>${filas.map(f => `<tr data-id="${f.id}">
               <td><input type="checkbox" class="chkFila" value="${f.id}"></td>
-              ${camposTabla.map((c,i) => `<td>${celdaValor(c,f)}</td>${tabla === 'avisos' && i === 0
-                ? `<td class="lect" data-lect="${f.id}"><span class="lect-cargando">…</span></td>` : ''}`).join('')}
+              ${camposTabla.map(c => `<td>${celdaValor(c,f)}</td>`).join('')}
               <td class="acciones">
                 <button class="boton tenue chico editar">Editar</button>
                 <button class="boton tenue chico borrar">Borrar</button>
@@ -1958,7 +1936,6 @@ async function verCatalogo(tabla){
     ${def.nota ? `<p class="aviso-nota">${escapar(def.nota)}</p>` : ''}`;
 
   $('#btnNuevo').addEventListener('click', () => formulario(tabla, null));
-  if(tabla === 'avisos' && filas.length) pintarLecturasLista(filas.map(f => f.id));
   $('#btnExp').addEventListener('click', () => exportarCSV(tabla, filas));
 
   const selFiltro = $('#fCat');
@@ -2003,88 +1980,11 @@ async function verCatalogo(tabla){
     const tr = e.target.closest('tr[data-id]'); if(!tr) return;
     const id = Number(tr.dataset.id);
     const fila = filas.find(f => f.id === id);
-    if(e.target.closest('.btnLect')) return verLecturasAviso(id);
     if(e.target.classList.contains('editar')) formulario(tabla, fila);
     if(e.target.classList.contains('borrar')){
       borrarDeCatalogo(tabla, [id], [etiquetaDe(fila || {})], def.singular);
     }
   });
-}
-
-/* ==========================================================================
-   LECTURAS DE AVISOS
-   «Lo vio» = el alumno abrió su sección de Avisos (o tocó la notificación)
-   mientras el aviso estaba publicado. No se sabe si lo leyó completo.
-   ========================================================================== */
-async function pintarLecturasLista(ids){
-  const r = await api('aviso_lecturas', {ids});
-  if(vistaActual !== 'avisos') return;
-  $$('td[data-lect]').forEach(td => {
-    const l = r.ok && r.lecturas[td.dataset.lect];
-    if(!l){ td.innerHTML = '<span class="lect-cargando">—</span>'; return; }
-    if(l.historico){ td.innerHTML = '<small style="color:var(--texto-suave)">Anterior al registro</small>'; return; }
-    const pc = l.destinatarios ? Math.round(l.vistos * 100 / l.destinatarios) : 0;
-    td.innerHTML = `<button class="btnLect" title="Ver quiénes lo han visto">
-      <b>${l.vistos} de ${l.destinatarios}</b>
-      <span class="barrita"><i style="width:${pc}%"></i></span>
-      <small>${pc}% · ver quiénes</small></button>`;
-  });
-}
-
-async function verLecturasAviso(id){
-  abrirVentana('Quiénes vieron el aviso', '<p style="color:var(--texto-suave)">Cargando…</p>', []);
-  const r = await api('aviso_lecturas', {id});
-  const l = r.ok && r.lecturas[id];
-  if(!l){ $('#ventanaCuerpo').innerHTML = `<p>${escapar(r.error || 'No se pudo consultar.')}</p>`; return; }
-
-  const fmt = t => new Date(t).toLocaleString('es-MX', {timeZone:'America/Cancun', day:'numeric', month:'short', hour:'numeric', minute:'2-digit'});
-  const vieron = l.alumnos.filter(a => a.visto_en).sort((a,b) => a.visto_en < b.visto_en ? 1 : -1);
-  const faltan = l.alumnos.filter(a => !a.visto_en).sort((a,b) => (a.grupo + a.alumno).localeCompare(b.grupo + b.alumno, 'es'));
-  const sinCuenta = faltan.filter(a => !a.con_cuenta).length;
-  let modo = 'vieron', grupo = '';
-  const grupos = [...new Set(l.alumnos.map(a => a.grupo).filter(Boolean))].sort((a,b) => a.localeCompare(b, 'es', {numeric:true}));
-
-  const pintar = () => {
-    let lista = modo === 'vieron' ? vieron : faltan;
-    if(grupo) lista = lista.filter(a => a.grupo === grupo);
-    $('#lectLista').innerHTML = lista.length ? `<table>
-      <thead><tr><th>Alumno</th><th>Grupo</th><th>${modo === 'vieron' ? 'Lo vio' : ''}</th></tr></thead>
-      <tbody>${lista.map(a => `<tr><td>${escapar(a.alumno)}${a.baja ? '<span class="tag">Baja</span>' : ''}${
-          !a.visto_en && !a.con_cuenta ? '<span class="tag gris">No ha entrado al portal</span>' : ''}</td>
-        <td>${escapar(a.grupo)}</td><td>${a.visto_en ? escapar(fmt(a.visto_en)) : ''}</td></tr>`).join('')}</tbody></table>`
-      : `<p style="padding:14px;color:var(--texto-suave)">${modo === 'vieron' ? 'Nadie lo ha visto todavía.' : 'Todos lo han visto.'}</p>`;
-    $$('.lect-seg [data-m]').forEach(b => b.classList.toggle('on', b.dataset.m === modo));
-  };
-
-  $('#ventanaTitulo').textContent = l.titulo || 'Aviso';
-  $('#ventanaCuerpo').innerHTML = `
-    ${l.historico ? `<p class="aviso-nota" style="margin-top:0">Este aviso se publicó antes de que existiera el registro de lecturas: se marcó como visto para todos y estas cifras no son reales.</p>` : ''}
-    <div class="lect-tot">
-      <div><b>${vieron.length}</b><small>lo vieron</small></div>
-      <div><b>${faltan.length}</b><small>no lo han visto</small></div>
-      <div><b>${l.destinatarios ? Math.round(vieron.length * 100 / l.destinatarios) : 0}%</b><small>de ${l.destinatarios} alumnos a los que va dirigido</small></div>
-    </div>
-    ${sinCuenta ? `<p style="font-size:12.5px;color:var(--texto-suave);margin:-4px 0 10px">De los que faltan, ${sinCuenta} nunca han entrado al portal.</p>` : ''}
-    <div class="lect-seg">
-      <button data-m="vieron">Lo vieron (${vieron.length})</button>
-      <button data-m="faltan">No lo han visto (${faltan.length})</button>
-      ${grupos.length > 1 ? `<select id="lectGrupo" style="margin-left:auto"><option value="">Todos los grupos</option>${
-        grupos.map(g => `<option>${escapar(g)}</option>`).join('')}</select>` : ''}
-    </div>
-    <div class="lect-lista" id="lectLista"></div>
-    <p style="font-size:12px;color:var(--texto-suave);margin:10px 0 0">«Lo vio» significa que el alumno abrió su sección de Avisos (o tocó la notificación) con este aviso publicado.</p>`;
-  $('#ventanaPie').innerHTML = '';
-  const exp = document.createElement('button');
-  exp.className = 'boton tenue'; exp.textContent = 'Exportar a Excel';
-  exp.addEventListener('click', () => exportarCSV('lecturas_aviso_' + id,
-    [...vieron, ...faltan].map(a => ({alumno:a.alumno, matricula:a.matricula, grupo:a.grupo,
-      lo_vio: a.visto_en ? 'Sí' : 'No', fecha_y_hora: a.visto_en ? fmt(a.visto_en) : '',
-      ha_entrado_al_portal: a.con_cuenta ? 'Sí' : 'No'}))));
-  $('#ventanaPie').appendChild(exp);
-
-  $('#ventanaCuerpo').querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => { modo = b.dataset.m; pintar(); }));
-  const sel = $('#lectGrupo'); if(sel) sel.addEventListener('change', () => { grupo = sel.value; pintar(); });
-  pintar();
 }
 
 function campoHTML(campo, valor){
