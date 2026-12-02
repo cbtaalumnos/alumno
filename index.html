@@ -466,6 +466,17 @@ a{color:var(--acento);text-decoration:none}
 .avatar{width:36px;height:36px;border-radius:50%;background:var(--acento);color:#fff;border:none;flex:none;
   display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;cursor:pointer;overflow:hidden;padding:0}
 .avatar img{width:100%;height:100%;object-fit:cover}
+.avatar-grande{width:84px;height:84px;border-radius:50%;flex:none;border:3px solid var(--capa);box-shadow:0 4px 14px rgba(0,0,0,.14);
+  background:var(--acento);color:#fff;font-size:28px;font-weight:600;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:0;cursor:pointer}
+.avatar-grande img{width:100%;height:100%;object-fit:cover}
+body[data-vista="inicio"] .barra .avatar{visibility:hidden}
+.buzon-tipos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.buzon-tipos button{border:2px solid transparent;background:var(--capa);border-radius:14px;padding:14px 12px;text-align:left;cursor:pointer;color:var(--texto);font:inherit}
+.buzon-tipos button[aria-pressed="true"]{border-color:var(--acento);background:color-mix(in srgb,var(--acento) 8%,var(--capa))}
+.buzon-tipos b{display:block;font-size:15.5px;font-weight:600;margin-top:6px}
+.buzon-tipos small{display:block;font-size:12.5px;color:var(--texto-suave)}
+.buzon-texto{width:100%;min-height:150px;border:none;border-radius:14px;background:var(--capa);padding:14px;font:inherit;font-size:16px;color:var(--texto);resize:vertical;box-sizing:border-box}
+.buzon-texto:focus{outline:2px solid var(--acento)}
 .titulo-grande{font-size:34px;font-weight:700;letter-spacing:-.03em;padding:6px 30px 0;max-width:1180px}
 .titulo-grande:empty{display:none}
 .vista{padding-top:14px}
@@ -733,6 +744,7 @@ table.datos tbody tr:hover{background:transparent}
       <button data-vista="documentos"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></span> Documentos</button>
       <button data-vista="reportes"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg></span> Mis reportes</button>
       <button data-vista="avisos"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></span> Avisos</button>
+      <button data-vista="buzon"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 6.5 12 13l8.5-6.5"/></svg></span> Buzón de sugerencias</button>
       <button data-vista="clave"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span> Cambiar contraseña</button>
     </nav>
 
@@ -1183,7 +1195,7 @@ function engancharTarjetaNotificaciones(){
 const TITULOS = {
   inicio:'Inicio', datos:'Mis datos', horario:'Horario',
   calificaciones:'Calificaciones', asistencia:'Asistencia',
-  documentos:'Documentos', reportes:'Mis reportes',
+  documentos:'Documentos', reportes:'Mis reportes', buzon:'Buzón de quejas y sugerencias',
   avisos:'Avisos', clave:'Cambiar contraseña'
 };
 
@@ -1216,6 +1228,7 @@ async function irA(vista){
   cerrarHoja();
   $$('#menu button').forEach(b => b.classList.toggle('activo', b.dataset.vista === vista));
   pintarPestanas(vista);
+  document.body.dataset.vista = vista;
   $('#tituloVista').textContent = TITULOS[vista] || '';
   $('#tituloGrande').textContent = vista === 'inicio' ? '' : (TITULOS[vista] || '');
   $('#lateral').classList.remove('abierto');
@@ -1236,6 +1249,7 @@ async function irA(vista){
     else if(vista === 'reportes')       await verReportes();
     else if(vista === 'avisos')         await verAvisos();
     else if(vista === 'clave')          verClave();
+    else if(vista === 'buzon')          verBuzon();
   } catch(e){
     $('#vista').innerHTML = `<div class="recado mal">No se pudieron cargar los datos. Revisa tu conexión y vuelve a intentar.</div>`;
   }
@@ -1296,6 +1310,7 @@ const ICO = {
   reportes:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg>',
   datos:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
   clave:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>',
+  buzon:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 6.5 12 13l8.5-6.5"/></svg>',
   salir:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/></svg>',
   doc:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 12v5M9.5 14.5h5"/></svg>',
   ok:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
@@ -1357,6 +1372,7 @@ function abrirMas(){
       ${fila('horario', ICO.horario, '#0A84FF', 'Horario', 0)}
       ${fila('avisos', ICO.avisos, '#FF9F0A', 'Avisos', cuentas.avisos)}
       ${fila('reportes', ICO.reportes, '#AF52DE', 'Mis reportes', cuentas.reportes)}
+      ${fila('buzon', ICO.buzon, '#30B0C7', 'Buzón de quejas y sugerencias', 0)}
     </div>
     <div class="lista" style="margin-top:18px">
       ${fila('datos', ICO.datos, '#8E8E93', 'Mis datos', 0)}
@@ -1444,10 +1460,15 @@ async function verInicio(){
   $('#vista').innerHTML = `
    <div style="max-width:760px">
     ${invitacion}
-    <div class="saludo">
-      <div class="fecha">${escapar(hoyTxt)}</div>
-      <h1>Hola, ${escapar(tituloPropio(String(a.nombres || '').split(/\s+/)[0]))}</h1>
-      <p>${escapar(grupo)}${carrera ? ' · ' + escapar(tituloPropio(carrera)) : ''}</p>
+    <div class="saludo" style="display:flex;align-items:center;gap:14px">
+      <div style="flex:1;min-width:0">
+        <div class="fecha">${escapar(hoyTxt)}</div>
+        <h1>Hola, ${escapar(tituloPropio(String(a.nombres || '').split(/\s+/)[0]))}</h1>
+        <p>${escapar(grupo)}${carrera ? ' · ' + escapar(tituloPropio(carrera)) : ''}</p>
+      </div>
+      <button class="avatar-grande" data-ir="datos" aria-label="Mis datos">${perfil.foto
+        ? `<img src="${perfil.foto}" alt="Tu fotografía">`
+        : escapar(((a.nombres?.[0] ?? '') + (a.apellido_paterno?.[0] ?? '')).toUpperCase())}</button>
     </div>
     ${tarjetaTema()}
 
@@ -1763,6 +1784,67 @@ function pintarAsistencia(res, d, meses, diasClase = []){
   }));
   $('#mesAntes').addEventListener('click', () => mover(-1));
   $('#mesDespues').addEventListener('click', () => mover(1));
+}
+
+/* ---- Buzón de quejas y sugerencias -------------------------------------------
+   El alumno solo envía. No hay historial: al enviar se muestra la confirmación
+   y el formulario queda listo para otro mensaje. */
+let buzonTipo = 'SUGERENCIA';
+function verBuzon(enviado = false){
+  const TIPOS = [
+    ['SUGERENCIA', 'Sugerencia', 'Una idea para mejorar', '💡'],
+    ['QUEJA', 'Queja', 'Algo que no está bien', '⚠️'],
+    ['FELICITACION', 'Felicitación', 'Reconocer algo bueno', '👏'],
+    ['OTRO', 'Otro', 'Cualquier otro tema', '✉️']];
+  if(enviado){
+    $('#vista').innerHTML = `<div style="max-width:560px"><div class="tarjeta"><div class="vacio" style="padding:44px 22px">
+      <span class="ico-cuadro" style="width:64px;height:64px;border-radius:50%;margin:0 auto;background:#34C759">${ICO.ok}</span>
+      <p style="font-size:19px;font-weight:700;color:var(--texto);margin-top:14px">¡Mensaje enviado!</p>
+      <p style="max-width:40ch;margin:6px auto 0">Gracias. La dirección del plantel lo leerá con atención.</p>
+      <button class="boton tenue" id="otroMensaje" style="margin-top:20px">Enviar otro mensaje</button>
+    </div></div></div>`;
+    $('#otroMensaje').addEventListener('click', () => verBuzon());
+    return;
+  }
+  $('#vista').innerHTML = `
+   <div style="max-width:560px">
+    <p class="pie-nota" style="margin:0 4px 14px;font-size:14.5px">Cuéntanos qué podemos mejorar, qué no te parece bien o qué te gustó.
+      Tu mensaje llega directamente a la administración del plantel.</p>
+    <div class="buzon-tipos" role="group" aria-label="Tipo de mensaje">
+      ${TIPOS.map(([k, t, s, e]) => `<button type="button" data-tipo="${k}" aria-pressed="${k === buzonTipo}">
+        <span aria-hidden="true" style="font-size:22px">${e}</span><b>${t}</b><small>${s}</small></button>`).join('')}
+    </div>
+    <div class="etiqueta-seccion">Tu mensaje</div>
+    <textarea id="buzonTexto" class="buzon-texto" maxlength="2000" placeholder="Escribe aquí con respeto y con el mayor detalle posible…"></textarea>
+    <div style="text-align:right;font-size:12px;color:var(--texto-suave);margin:4px 6px 0" id="buzonCuenta">0 / 2000</div>
+    <p class="nota-campo">Tu mensaje se envía con tu nombre y tu grupo, para que la administración pueda darle seguimiento.</p>
+    <div id="buzonRecado"></div>
+    <button class="boton ancho" id="buzonEnviar" style="width:100%;margin-top:18px">Enviar mensaje</button>
+   </div>`;
+
+  $$('#vista .buzon-tipos button').forEach(b => b.addEventListener('click', () => {
+    buzonTipo = b.dataset.tipo;
+    $$('#vista .buzon-tipos button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  }));
+  const tx = $('#buzonTexto');
+  tx.addEventListener('input', () => { $('#buzonCuenta').textContent = `${tx.value.length} / 2000`; });
+  $('#buzonEnviar').addEventListener('click', async () => {
+    const mensaje = tx.value.trim();
+    if(mensaje.length < 5){
+      $('#buzonRecado').innerHTML = '<div class="recado mal">Escribe tu mensaje antes de enviarlo.</div>'; tx.focus(); return;
+    }
+    const b = $('#buzonEnviar'); b.disabled = true; b.textContent = 'Enviando…';
+    try{
+      const r = await llamar('portal-alumno', {accion:'buzon_enviar', token:sesion.token,
+        tipo:buzonTipo, mensaje});
+      if(!r.ok) throw new Error(r.error || 'No se pudo enviar.');
+      buzonTipo = 'SUGERENCIA';
+      verBuzon(true);
+    }catch(e){
+      $('#buzonRecado').innerHTML = `<div class="recado mal">${escapar(e.message)}</div>`;
+      b.disabled = false; b.textContent = 'Enviar mensaje';
+    }
+  });
 }
 
 function avisoHTML(a){
