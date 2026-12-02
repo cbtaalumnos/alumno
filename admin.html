@@ -410,6 +410,7 @@ table.datos input.celda{border-radius:6px}
 
       <div class="menu-grupo">Comunicación</div>
       <button data-vista="avisos"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></span> Avisos</button>
+      <button data-vista="buzon"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 6.5 12 13l8.5-6.5"/></svg></span> Buzón</button>
       <button data-vista="notificaciones"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></span> Notificaciones</button>
       <button data-vista="apariencia"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></span> Apariencia</button>
 
@@ -613,7 +614,18 @@ async function revisarPendientes(){
       c.textContent = n > 99 ? '99+' : n;
     } else if(c) c.remove();
   }
+  ponerCuentaMenu('buzon', r.buzon_sin_leer || 0);
   if($('#avisosCaja').classList.contains('vivo')) pintarAvisos();
+}
+
+function ponerCuentaMenu(vista, n){
+  const boton = document.querySelector(`#menu button[data-vista="${vista}"]`);
+  if(!boton) return;
+  let c = boton.querySelector('.cuenta');
+  if(n){
+    if(!c){ c = document.createElement('span'); c.className = 'cuenta'; boton.appendChild(c); }
+    c.textContent = n > 99 ? '99+' : n;
+  } else if(c) c.remove();
 }
 
 function pintarAvisos(){
@@ -746,7 +758,7 @@ const TITULOS = {
   tablero:'Tablero', alumnos:'Alumnos', uso:'Uso del portal', documentos:'Documentos',
   reportes:'Reportes', asignaciones:'Materias por grupo',
   horarios:'Horarios', grupos:'Grupos', materias:'Materias', docentes:'Docentes', modulos:'Módulos y submódulos',
-  carreras:'Carreras', periodos:'Periodos', avisos:'Avisos', usuarios:'Usuarios del panel', notificaciones:'Notificaciones al alumno', apariencia:'Apariencia del portal',
+  carreras:'Carreras', periodos:'Periodos', avisos:'Avisos', buzon:'Buzón de quejas y sugerencias', usuarios:'Usuarios del panel', notificaciones:'Notificaciones al alumno', apariencia:'Apariencia del portal',
   importar:'Importar Excel', asistencia:'Asistencia', respaldo:'Respaldo de datos',
   cierre:'Cierre de ciclo', clave:'Mi contraseña'
 };
@@ -796,6 +808,7 @@ async function irA(vista){
     else if(vista==='docentes')       await verDocentes();
     else if(vista==='avisos')         await verCatalogo('avisos');
     else if(vista==='notificaciones') await verNotificaciones();
+    else if(vista==='buzon')          await verBuzon();
     else if(vista==='usuarios')       await verUsuarios();
     else if(vista==='apariencia')     await verApariencia();
     else if(vista==='clave')          verClave();
@@ -5236,6 +5249,78 @@ async function verUso(){
       {nombre:`Nunca (${nunca.length})`, columnas: cols, titulos: tit, filas: nunca.map(fila)},
       {nombre:'Todos', columnas: cols, titulos: tit, filas: perfil.map(fila)}]);
   });
+}
+
+
+/* ==========================================================================
+   BUZÓN DE QUEJAS Y SUGERENCIAS
+   Lo que envían los alumnos desde su portal. En los anónimos no llega el
+   nombre ni el grupo. Se marca como leído para llevar el control.
+   ========================================================================== */
+let filtroBuzon = {estado:'sin_leer', tipo:''};
+const TIPO_BUZON = {QUEJA:['Queja','cae'], SUGERENCIA:['Sugerencia','info'], FELICITACION:['Felicitación','va'], OTRO:['Otro','espera']};
+
+async function verBuzon(){
+  const r = await api('buzon_listar');
+  if(!r.ok) throw new Error(r.error);
+  if(vistaActual !== 'buzon') return;
+  const todos = r.mensajes || [];
+  const sinLeer = todos.filter(m => !m.leido).length;
+  ponerCuentaMenu('buzon', sinLeer);
+  const lista = todos.filter(m => (filtroBuzon.estado === 'todos' || !m.leido) && (!filtroBuzon.tipo || m.tipo === filtroBuzon.tipo));
+  const cuenta = t => todos.filter(m => m.tipo === t).length;
+  const fechaHora = t => new Date(t).toLocaleString('es-MX', {timeZone:'America/Cancun', day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'});
+
+  $('#vista').innerHTML = `
+    <div class="herramientas" style="align-items:center">
+      <div class="pestanas" role="tablist">
+        <button data-estado="sin_leer" class="${filtroBuzon.estado === 'sin_leer' ? 'activo' : ''}">Sin leer (${sinLeer})</button>
+        <button data-estado="todos" class="${filtroBuzon.estado === 'todos' ? 'activo' : ''}">Todos (${todos.length})</button>
+      </div>
+      <div class="campo" style="margin:0"><label for="bTipo">Tipo</label>
+        <select id="bTipo"><option value="">Todos</option>
+          ${Object.entries(TIPO_BUZON).map(([k, [t]]) => `<option value="${k}"${filtroBuzon.tipo === k ? ' selected' : ''}>${t} (${cuenta(k)})</option>`).join('')}
+        </select></div>
+      <span style="flex:1"></span>
+      ${!esVisor && lista.some(m => !m.leido) ? '<button class="boton tenue chico" id="bTodosLeidos">Marcar todos como leídos</button>' : ''}
+      <button class="boton tenue chico" id="bExportar">Exportar a Excel</button>
+    </div>
+    ${lista.length ? `<div style="display:grid;gap:12px">${lista.map(m => `
+      <div class="tarjeta" style="padding:16px 18px;${m.leido ? 'opacity:.78' : ''}">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+          <span class="sello ${TIPO_BUZON[m.tipo]?.[1] || 'espera'}">${TIPO_BUZON[m.tipo]?.[0] || m.tipo}</span>
+          <b style="font-size:14.5px">${m.anonimo ? 'Anónimo' : escapar(m.alumno || 'Alumno')}</b>
+          ${!m.anonimo && m.grupo ? `<span style="color:var(--texto-suave);font-size:13px">${escapar(m.grupo)}${m.matricula ? ' · ' + escapar(m.matricula) : ''}</span>` : ''}
+          <span style="flex:1"></span>
+          <span style="color:var(--texto-suave);font-size:12.5px">${escapar(fechaHora(m.creado_en))}</span>
+          ${m.leido ? '' : '<span class="cuenta" style="position:static;background:#FF3B30;color:#fff;border-radius:9px;font-size:11px;padding:1px 7px">Nuevo</span>'}
+        </div>
+        <p style="white-space:pre-wrap;line-height:1.5;font-size:14.5px;margin:0">${escapar(m.mensaje)}</p>
+        ${esVisor ? '' : `<div style="margin-top:10px"><button class="boton tenue chico bMarcar" data-id="${m.id}" data-leido="${!m.leido}">${m.leido ? 'Marcar como no leído' : 'Marcar como leído'}</button></div>`}
+      </div>`).join('')}</div>`
+    : `<div class="tarjeta"><div class="vacio"><div class="g">✉</div><p>${filtroBuzon.estado === 'sin_leer' ? 'No hay mensajes sin leer.' : 'Todavía no hay mensajes en el buzón.'}</p></div></div>`}
+    <p style="font-size:12.5px;color:var(--texto-suave);margin-top:14px;max-width:80ch">Los alumnos envían desde su portal (Más › Buzón) con su nombre y grupo.
+      No ven lo que mandaron ni reciben respuesta por aquí.</p>`;
+
+  $$('#vista .pestanas button').forEach(b => b.addEventListener('click', () => { filtroBuzon.estado = b.dataset.estado; irA('buzon'); }));
+  $('#bTipo').addEventListener('change', e => { filtroBuzon.tipo = e.target.value; irA('buzon'); });
+  $$('#vista .bMarcar').forEach(b => b.addEventListener('click', async () => {
+    b.disabled = true;
+    const x = await api('buzon_marcar', {id:Number(b.dataset.id), leido:b.dataset.leido === 'true'});
+    if(!x.ok){ alert(x.error); b.disabled = false; return; }
+    irA('buzon');
+  }));
+  $('#bTodosLeidos')?.addEventListener('click', async () => {
+    const ids = lista.filter(m => !m.leido).map(m => m.id);
+    const x = await api('buzon_marcar', {ids, leido:true});
+    if(!x.ok){ alert(x.error); return; }
+    irA('buzon');
+  });
+  $('#bExportar').addEventListener('click', () => exportarCSV('buzon', lista.map(m => ({
+    fecha: fechaHora(m.creado_en), tipo: TIPO_BUZON[m.tipo]?.[0] || m.tipo,
+    alumno: m.anonimo ? 'Anónimo' : (m.alumno || ''), grupo: m.anonimo ? '' : (m.grupo || ''),
+    matricula: m.anonimo ? '' : (m.matricula || ''), mensaje: m.mensaje, leido: m.leido ? 'Sí' : 'No'})),
+    ['fecha','tipo','alumno','grupo','matricula','mensaje','leido']));
 }
 
 async function verAsistencia(){
