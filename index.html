@@ -567,6 +567,15 @@ table.datos tbody tr:hover{background:transparent}
 .calendario .dia.hoy span{background:var(--acento);color:#fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-weight:600}
 .calendario .dia i{width:6px;height:6px;border-radius:50%;display:block}
 .calendario .dia i.sin{background:transparent}
+.calendario button.dia{border:none;background:none;color:inherit;font:inherit;cursor:pointer;border-radius:10px;padding:0}
+.calendario button.dia:active{background:var(--relleno)}
+.calendario .dia.elegido{background:color-mix(in srgb,var(--acento) 14%,transparent);border-radius:10px}
+.pista-dia{margin:10px 4px 0;font-size:12.5px;color:var(--texto-suave)}
+.dia-detalle{display:flex;align-items:center;gap:12px;margin-top:12px;padding:11px 12px;border-radius:12px;background:var(--capa2)}
+.dia-detalle div{flex:1;min-width:0}
+.dia-detalle b{display:block;font-size:15px;font-weight:600}
+.dia-detalle small{display:block;font-size:13.5px;color:var(--texto-suave);margin-top:1px}
+.dia-detalle small b{display:inline;color:var(--texto);font-size:13.5px}
 .leyenda{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 4px 0;font-size:12.5px;color:var(--texto-suave)}
 .leyenda span{display:inline-flex;align-items:center;gap:5px}
 .leyenda i{width:8px;height:8px;border-radius:50%;display:inline-block}
@@ -1609,6 +1618,8 @@ const SELLO_INASIST = {
 };
 const PUNTO_INASIST = e => /^Falta/.test(e) ? 'c-falta' : /^Retardo/.test(e) ? 'c-retardo' : /^Justificada/.test(e) ? 'c-just' : '';
 let asisMes = null;
+let asisDia = null;      // día tocado en el calendario
+let asisHoras = {};      // fecha → hora de llegada (del portal docente)
 
 async function verAsistencia(){
   const r = await traer('asistencia', true);
@@ -1639,7 +1650,33 @@ async function verAsistencia(){
     mm++; if(mm > 12){ mm = 1; yy++; }
   }
   if(!asisMes || !todos.includes(asisMes)) asisMes = actual;
+  asisHoras = r.horas || {};
   pintarAsistencia(res, d, todos, r.dias_clase || []);
+}
+
+// "07:04" → "7:04 a. m."
+function hora12(t){
+  const [hh, mm] = String(t || '').split(':').map(Number);
+  if(isNaN(hh)) return t || '';
+  return `${((hh + 11) % 12) + 1}:${String(mm || 0).padStart(2, '0')} ${hh < 12 ? 'a. m.' : 'p. m.'}`;
+}
+
+function detalleDia(porDia, huboClase){
+  const hayHoras = Object.keys(asisHoras).length > 0;
+  if(!asisDia){
+    return hayHoras ? '<p class="pista-dia">Toca un día para ver tu hora de llegada.</p>' : '';
+  }
+  const x = porDia.get(asisDia);
+  const hora = asisHoras[asisDia];
+  const fechaTxt = primerMayuscula(new Date(asisDia + 'T12:00:00').toLocaleDateString('es-MX', {weekday:'long', day:'numeric', month:'long'}));
+  const estado = x ? x.estado : (hora || huboClase.has(asisDia)) ? 'Asistió' : 'Sin registro';
+  const k = x ? (SELLO_INASIST[x.estado] || 'espera') : 'va';
+  const linea = hora ? `Llegó a las <b>${escapar(hora12(hora))}</b>`
+    : x && /^Falta/.test(x.estado) ? 'No se registró su entrada'
+    : x && /^Justificada/.test(x.estado) ? 'Falta justificada'
+    : 'Sin hora registrada';
+  return `<div class="dia-detalle"><div><b>${escapar(fechaTxt)}</b><small>${linea}</small></div>
+    <span class="sello ${k}">${escapar(estado)}</span></div>`;
 }
 
 function pintarAsistencia(res, d, meses, diasClase = []){
@@ -1657,8 +1694,12 @@ function pintarAsistencia(res, d, meses, diasClase = []){
     const iso = `${asisMes}-${String(dia).padStart(2, '0')}`;
     const sem = (hueco + dia - 1) % 7;
     const x = porDia.get(iso);
-    celdas.push(`<div class="dia${sem >= 5 ? ' finde' : ''}${iso === hoyIso ? ' hoy' : ''}" ${x ? `title="${escapar(x.estado)}"` : ''}>
-      <span>${dia}</span><i class="${x ? PUNTO_INASIST(x.estado) : huboClase.has(iso) ? 'c-asistio' : 'sin'}"></i></div>`);
+    const conInfo = !!(x || huboClase.has(iso) || asisHoras[iso]);
+    const clases = `dia${sem >= 5 ? ' finde' : ''}${iso === hoyIso ? ' hoy' : ''}${iso === asisDia ? ' elegido' : ''}`;
+    const punto = `<i class="${x ? PUNTO_INASIST(x.estado) : (huboClase.has(iso) || asisHoras[iso]) ? 'c-asistio' : 'sin'}"></i>`;
+    celdas.push(conInfo
+      ? `<button class="${clases}" data-iso="${iso}" aria-label="${dia}: ${escapar(x ? x.estado : 'Asistió')}"><span>${dia}</span>${punto}</button>`
+      : `<div class="${clases}"><span>${dia}</span>${punto}</div>`);
   }
   const iMes = meses.indexOf(asisMes);
   const nombreMes = primerMayuscula(primero.toLocaleDateString('es-MX', {month:'long', year:'numeric'}));
@@ -1691,6 +1732,7 @@ function pintarAsistencia(res, d, meses, diasClase = []){
         ${celdas.join('')}
       </div>
       <div class="leyenda">${diasClase.length ? '<span><i class="c-asistio"></i>Asistió</span>' : ''}<span><i class="c-falta"></i>Falta</span><span><i class="c-retardo"></i>Retardo</span><span><i class="c-just"></i>Justificada</span></div>
+      ${detalleDia(porDia, huboClase)}
     </div>
 
     <div class="etiqueta-seccion">${delMes.length ? 'Inasistencias de ' + escapar(nombreMes.toLowerCase()) : 'Todas mis inasistencias'}</div>
@@ -1698,6 +1740,7 @@ function pintarAsistencia(res, d, meses, diasClase = []){
     <div class="lista">
       ${(delMes.length ? delMes : d).map(x => `<div class="fila" style="cursor:default">
         <span class="tx"><b>${escapar(primerMayuscula(new Date(String(x.fecha).slice(0, 10) + 'T12:00:00').toLocaleDateString('es-MX', {weekday:'long', day:'numeric', month:'long'})))}</b>
+          ${asisHoras[String(x.fecha).slice(0, 10)] ? `<small>Llegó a las ${escapar(hora12(asisHoras[String(x.fecha).slice(0, 10)]))}</small>` : ''}
           ${x.observaciones ? `<small>${escapar(x.observaciones)}</small>` : ''}</span>
         <span class="sello ${SELLO_INASIST[x.estado] || 'espera'}">${escapar(x.estado)}</span></div>`).join('')}
     </div>` : `<div class="recado bien" style="margin-top:0">No tienes ninguna inasistencia en los ${res.dias_registrados} días registrados. ¡Sigue así!</div>`}
@@ -1705,7 +1748,11 @@ function pintarAsistencia(res, d, meses, diasClase = []){
       Si una falta debería estar justificada, presenta tu comprobante en Control Escolar.</p>
    </div>`;
 
-  const mover = k => { asisMes = meses[iMes + k]; pintarAsistencia(res, d, meses, diasClase); };
+  const mover = k => { asisMes = meses[iMes + k]; asisDia = null; pintarAsistencia(res, d, meses, diasClase); };
+  $$('#vista .calendario button.dia').forEach(b => b.addEventListener('click', () => {
+    asisDia = asisDia === b.dataset.iso ? null : b.dataset.iso;
+    pintarAsistencia(res, d, meses, diasClase);
+  }));
   $('#mesAntes').addEventListener('click', () => mover(-1));
   $('#mesDespues').addEventListener('click', () => mover(1));
 }
