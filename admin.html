@@ -138,13 +138,6 @@ body.visor .tarjeta:has(#archAsist), body.visor label:has(#selUmbral){display:no
 .avisos-caja .it:hover{background:#F4F7F2}
 .avisos-caja .it small{display:block;color:var(--texto-suave);font-size:12px;margin-top:2px}
 .avisos-caja .pie{padding:11px 16px}
-.avisos-caja .sec{padding:8px 16px 4px;font-size:11.5px;font-weight:650;letter-spacing:.03em;text-transform:uppercase;color:var(--texto-suave)}
-.avisos-caja .it.buzonIt b{display:flex;align-items:center;gap:8px}
-.avisos-caja .it.buzonIt .pt{width:8px;height:8px;border-radius:50%;background:#FF3B30;flex:none}
-.avisos-caja .push{display:flex;align-items:center;gap:10px;padding:11px 16px;border-top:1px solid var(--linea);font-size:13px}
-.avisos-caja .push span{flex:1;line-height:1.35}
-.avisos-caja .push small{display:block;color:var(--texto-suave);font-size:11.5px}
-.avisos-caja .push .boton{white-space:nowrap}
 .menu button .cuenta{margin-left:auto;background:var(--rojo);color:#fff;font-size:11px;font-weight:700;
   border-radius:9px;padding:1px 7px;min-width:18px;text-align:center}
 .barra .yo b{display:block;font-size:13px}
@@ -434,7 +427,7 @@ table.datos input.celda{border-radius:6px}
     <header class="barra">
       <button class="hamburguesa" id="btnMenu" aria-label="Abrir menú">☰</button>
       <h2 id="tituloVista">Tablero</h2>
-      <button class="campana" id="btnCampana" aria-label="Pendientes" title="Pendientes">
+      <button class="campana" id="btnCampana" aria-label="Documentos por revisar" title="Documentos por revisar">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
         <span class="globo" id="campanaNum">0</span>
@@ -586,11 +579,8 @@ async function abrirPanel(){
   document.body.classList.toggle('es-admin', sesion.admin.rol === 'ADMIN');
   $('#yoRol').textContent = esVisor ? 'Visor' : sesion.admin.rol;
   await cargarLookups();
-  const ir = new URLSearchParams(location.search).get('ir');
-  irA(['buzon', 'documentos'].includes(ir) ? ir : 'tablero');
-  if(ir) history.replaceState(null, '', location.pathname);
+  irA('tablero');
   revisarPendientes();
-  revisarPushPanel();
   setInterval(revisarPendientes, 90 * 1000);
   cargarEstadoCalif();
 }
@@ -601,7 +591,6 @@ async function abrirPanel(){
    vez que se cambia de sección (así se apaga al terminar de revisar).
    ========================================================================== */
 let pendientesDocs = [];
-let buzonSinLeer = 0;
 const TITULO_BASE = document.title;
 
 async function revisarPendientes(){
@@ -609,22 +598,23 @@ async function revisarPendientes(){
   const r = await api('bandeja_documentos');
   if(!r.ok) return;
   pendientesDocs = r.pendientes || [];
-  buzonSinLeer = r.buzon_sin_leer || 0;
-  const docs = pendientesDocs.length;
-  const n = docs + buzonSinLeer;
+  const n = pendientesDocs.length;
 
   const b = $('#btnCampana');
   b.classList.toggle('con', n > 0);
   $('#campanaNum').textContent = n > 99 ? '99+' : n;
-  const partes = [];
-  if(docs) partes.push(`${docs} documento${docs === 1 ? '' : 's'} por revisar`);
-  if(buzonSinLeer) partes.push(`${buzonSinLeer} mensaje${buzonSinLeer === 1 ? '' : 's'} en el buzón`);
-  b.title = partes.length ? partes.join(' · ') : 'Todo al día';
+  b.title = n ? `${n} documento${n === 1 ? '' : 's'} por revisar` : 'Sin documentos por revisar';
   document.title = n ? `(${n}) ${TITULO_BASE}` : TITULO_BASE;
-  if(navigator.setAppBadge){ (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}); }
 
-  ponerCuentaMenu('documentos', docs);
-  ponerCuentaMenu('buzon', buzonSinLeer);
+  const boton = document.querySelector('#menu button[data-vista="documentos"]');
+  if(boton){
+    let c = boton.querySelector('.cuenta');
+    if(n){
+      if(!c){ c = document.createElement('span'); c.className = 'cuenta'; boton.appendChild(c); }
+      c.textContent = n > 99 ? '99+' : n;
+    } else if(c) c.remove();
+  }
+  ponerCuentaMenu('buzon', r.buzon_sin_leer || 0);
   if($('#avisosCaja').classList.contains('vivo')) pintarAvisos();
 }
 
@@ -640,7 +630,6 @@ function ponerCuentaMenu(vista, n){
 
 function pintarAvisos(){
   const n = pendientesDocs.length;
-  const nb = buzonSinLeer;
   const hace = t => {
     if(!t) return '';
     const min = Math.round((Date.now() - new Date(t)) / 60000);
@@ -652,11 +641,8 @@ function pintarAvisos(){
     return `hace ${d} día${d === 1 ? '' : 's'}`;
   };
   $('#avisosCaja').innerHTML = `
-    <div class="cab">${n + nb ? 'Pendientes' : 'Todo al día'}</div>
-    ${nb ? `<div class="sec">Buzón</div>
-      <button class="it irBuzon buzonIt"><b><span class="pt"></span>${nb} mensaje${nb === 1 ? '' : 's'} sin leer</b>
-        <small>Quejas, sugerencias y felicitaciones de los alumnos</small></button>` : ''}
-    ${n ? `<div class="sec">${n} documento${n === 1 ? '' : 's'} por revisar</div><div class="lista">${pendientesDocs.slice(0, 30).map(p => {
+    <div class="cab">${n ? `${n} documento${n === 1 ? '' : 's'} por revisar` : 'Todo al día'}</div>
+    ${n ? `<div class="lista">${pendientesDocs.slice(0, 30).map(p => {
         const a = p.alumnos || {};
         const g = a.grupos ? nombreGrupo(a.grupos) : '';
         return `<button class="it irDocs">
@@ -665,105 +651,8 @@ function pintarAvisos(){
             p.subido_en ? ' · ' + hace(p.subido_en) : ''}</small></button>`;
       }).join('')}</div>
       <div class="pie"><button class="boton chico irDocs" style="width:100%">Ir a revisar</button></div>`
-      : (nb ? '' : '<p style="padding:16px;font-size:13px;color:var(--texto-suave)">No hay documentos por revisar ni mensajes nuevos en el buzón.</p>')}
-    <div class="push" id="cajaPush">${filaPush()}</div>`;
+      : '<p style="padding:16px;font-size:13px;color:var(--texto-suave)">No hay documentos esperando revisión.</p>'}`;
 }
-
-/* ==========================================================================
-   NOTIFICACIONES EN ESTE DISPOSITIVO
-   El panel instalado como app (o abierto en el navegador) recibe un aviso
-   cuando llega un mensaje al buzón o un documento por revisar, aunque esté
-   cerrado. En iPhone solo funciona con el panel agregado a la pantalla
-   de inicio (iOS 16.4 o más reciente).
-   ========================================================================== */
-const pushPanelPosible = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-const esIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const esAppPanel = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-let registroSWPanel = null;
-let pushPanelActivo = false;
-if('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')){
-  navigator.serviceWorker.register('sw.js').then(r => { registroSWPanel = r; revisarPushPanel(); }).catch(() => {});
-}
-
-async function revisarPushPanel(){
-  if(!pushPanelPosible || Notification.permission !== 'granted'){ pushPanelActivo = false; return; }
-  try {
-    const reg = registroSWPanel || await navigator.serviceWorker.getRegistration();
-    const sub = reg && await reg.pushManager.getSubscription();
-    pushPanelActivo = !!sub;
-    // Se vuelve a registrar en cada entrada: si el navegador cambió la
-    // suscripción o se borró del servidor, se repara sola.
-    if(sub && sesion.token) api('push_admin_alta', {suscripcion: sub.toJSON(), agente: navigator.userAgent});
-  } catch(_){ pushPanelActivo = false; }
-  const c = $('#cajaPush'); if(c) c.innerHTML = filaPush();
-}
-
-function filaPush(){
-  if(!pushPanelPosible){
-    return esIOS && !esAppPanel
-      ? `<span>Avisos en este iPhone<small>Primero agrega el panel a la pantalla de inicio (Compartir › Agregar a inicio) y ábrelo desde ahí.</small></span>`
-      : `<span>Avisos en este dispositivo<small>Este navegador no permite notificaciones.</small></span>`;
-  }
-  if(Notification.permission === 'denied'){
-    return `<span>Avisos bloqueados<small>Permite las notificaciones para este sitio en la configuración del navegador o del teléfono.</small></span>`;
-  }
-  if(pushPanelActivo){
-    return `<span>Avisos activos en este dispositivo<small>Te llega uno con cada mensaje del buzón o documento nuevo.</small></span>
-      <button class="boton chico tenue" data-push="prueba">Probar</button>
-      <button class="boton chico tenue" data-push="apagar">Apagar</button>`;
-  }
-  return `<span>Avisarme en este dispositivo<small>Recibe una notificación con cada mensaje del buzón o documento nuevo.</small></span>
-    <button class="boton chico" data-push="activar">Activar</button>`;
-}
-
-async function activarPushPanel(){
-  const est = await api('push_admin_estado');
-  if(!est.ok) throw new Error(est.error || 'No se pudo consultar el servidor.');
-  if(!est.configurado || !est.publica) throw new Error('Faltan las llaves VAPID en los secretos de Supabase.');
-  const permiso = await Notification.requestPermission();
-  if(permiso !== 'granted') throw new Error('No se dio permiso para mostrar notificaciones.');
-  const reg = registroSWPanel || await navigator.serviceWorker.ready;
-  const bytes = (b64 => {
-    const s = (b64 + '='.repeat((4 - b64.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/');
-    return Uint8Array.from(atob(s), ch => ch.charCodeAt(0));
-  })(est.publica);
-  let sub = await reg.pushManager.getSubscription();
-  if(!sub) sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: bytes});
-  const r = await api('push_admin_alta', {suscripcion: sub.toJSON(), agente: navigator.userAgent});
-  if(!r.ok) throw new Error(r.error || 'No se pudo registrar este dispositivo.');
-  pushPanelActivo = true;
-}
-
-$('#avisosCaja').addEventListener('click', async ev => {
-  const bt = ev.target.closest('[data-push]');
-  if(!bt) return;
-  const accion = bt.dataset.push;
-  const fila = $('#cajaPush');
-  bt.disabled = true;
-  try {
-    if(accion === 'activar'){
-      await activarPushPanel();
-      fila.innerHTML = filaPush();
-      await api('push_admin_prueba');
-    } else if(accion === 'prueba'){
-      const r = await api('push_admin_prueba');
-      if(!r.ok) throw new Error(r.error || 'No se pudo enviar la prueba.');
-      bt.textContent = 'Enviada ✓';
-    } else if(accion === 'apagar'){
-      const reg = registroSWPanel || await navigator.serviceWorker.getRegistration();
-      const sub = reg && await reg.pushManager.getSubscription();
-      if(sub) await api('push_admin_baja', {endpoint: sub.endpoint});
-      // No se cancela la suscripción del navegador: el mismo teléfono puede
-      // tenerla activa para el portal del alumno.
-      pushPanelActivo = false;
-      fila.innerHTML = filaPush();
-    }
-  } catch(e){
-    fila.innerHTML = `<span>No se pudo<small>${escapar(e.message || String(e))}</small></span>
-      <button class="boton chico tenue" data-push="reintentar">Volver</button>`;
-  } finally { bt.disabled = false; }
-  if(accion === 'reintentar') fila.innerHTML = filaPush();
-});
 
 $('#btnCampana').addEventListener('click', ev => {
   ev.stopPropagation();
@@ -773,7 +662,6 @@ $('#btnCampana').addEventListener('click', ev => {
 $('#avisosCaja').addEventListener('click', ev => {
   ev.stopPropagation();
   if(ev.target.closest('.irDocs')){ $('#avisosCaja').classList.remove('vivo'); irA('documentos'); }
-  if(ev.target.closest('.irBuzon')){ $('#avisosCaja').classList.remove('vivo'); irA('buzon'); }
 });
 document.addEventListener('click', () => $('#avisosCaja').classList.remove('vivo'));
 document.addEventListener('visibilitychange', () => { if(!document.hidden) revisarPendientes(); });
@@ -5379,7 +5267,6 @@ async function verBuzon(){
   const todos = r.mensajes || [];
   const sinLeer = todos.filter(m => !m.leido).length;
   ponerCuentaMenu('buzon', sinLeer);
-  if(buzonSinLeer !== sinLeer){ buzonSinLeer = sinLeer; revisarPendientes(); }
   const lista = todos.filter(m => (filtroBuzon.estado === 'todos' || !m.leido) && (!filtroBuzon.tipo || m.tipo === filtroBuzon.tipo));
   const cuenta = t => todos.filter(m => m.tipo === t).length;
   const fechaHora = t => new Date(t).toLocaleString('es-MX', {timeZone:'America/Cancun', day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'});
