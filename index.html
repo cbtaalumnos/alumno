@@ -655,7 +655,69 @@ table.datos tbody tr:hover{background:transparent}
 @media (prefers-reduced-motion:reduce){
   *{transition:none !important;animation:none !important}
 }
+
+/* ===== Deseos 2027 (pizarrón) ===== */
+body[data-vista="deseos"] #tituloGrande{display:none}
+.pizarron{background:#1C1D1F;color:#fff;border-radius:22px;padding:18px 14px 26px;position:relative;overflow:hidden;
+  font-family:'Patrick Hand','Segoe Print','Comic Sans MS',system-ui,sans-serif;box-shadow:inset 0 0 60px rgba(255,255,255,.04)}
+.pz-cab{position:relative;text-align:center;padding:4px 0 6px}
+.pz-cab .anio{font-family:'Dancing Script',cursive;font-size:64px;line-height:1}
+.pz-cab .tit{font-family:'Amatic SC',cursive;font-size:38px;letter-spacing:4px;line-height:1}
+.pz-cab .deco{position:absolute;pointer-events:none}
+.pz-cuenta{font-family:system-ui,sans-serif;font-size:13px;color:#A9ABAE;text-align:center;margin-top:4px}
+.pz-filtros{display:flex;gap:6px;justify-content:center;margin:12px 0 14px;font-family:system-ui,sans-serif;flex-wrap:wrap}
+.pz-filtros button{border:1px solid #4A4C50;border-radius:999px;padding:6px 14px;background:none;color:#E3E4E6;font-size:13px;cursor:pointer}
+.pz-filtros button[aria-pressed="true"]{background:#F5C542;border-color:#F5C542;color:#1C1D1F;font-weight:600}
+.pz-escribir{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:50px;border:none;border-radius:14px;
+  background:#F5C542;color:#1C1D1F;font:700 16.5px system-ui,sans-serif;cursor:pointer;margin-bottom:16px}
+.pz-aviso{font-family:system-ui,sans-serif;font-size:13.5px;background:#2B2C2F;border-radius:12px;padding:10px 12px;margin-bottom:14px;color:#E3E4E6;line-height:1.4}
+.pz-notas{column-count:2;column-gap:14px}
+@media (min-width:700px){.pz-notas{column-count:3}}
+@media (min-width:1000px){.pz-notas{column-count:4}}
+.nota{break-inside:avoid;display:inline-block;width:100%;box-sizing:border-box;margin:12px 0 10px;color:#222;position:relative;
+  transform:rotate(var(--giro,0deg));box-shadow:0 4px 10px rgba(0,0,0,.45);background:#F4F1EA}
+.nota .m{font-size:16.5px;line-height:1.22;word-wrap:break-word}
+.nota .f{font-size:15px;color:#555;margin-top:6px}
+.nota.foto{padding:12px 11px 10px}
+.nota.foto::before{content:"";position:absolute;top:-9px;left:calc(50% - 26px);width:52px;height:18px;background:#7DA7E8;opacity:.85;transform:rotate(3deg)}
+.nota.globo{border-radius:20px 20px 20px 4px;padding:13px 13px 10px}
+.nota.nube{border-radius:30px;padding:16px 14px 12px;text-align:center;margin-top:26px}
+.nota.nube::before,.nota.nube::after{content:"";position:absolute;background:#F4F1EA;border-radius:50%;z-index:-1}
+.nota.nube::before{width:46%;aspect-ratio:1;top:-22px;left:14%}
+.nota.nube::after{width:34%;aspect-ratio:1;top:-14px;right:12%}
+.nota{isolation:isolate}
+.nota.hoja{padding:10px 11px 8px;background-image:repeating-linear-gradient(#F4F1EA 0 23px,#C9C4B8 23px 24px)}
+.nota.hoja .m,.nota.hoja .f{line-height:24px;margin-top:0}
+.nota.mia{outline:3px solid #F5C542;outline-offset:3px}
+.nota .etq{position:absolute;top:-12px;right:-6px;background:#F5C542;color:#1C1D1F;font:700 11px system-ui,sans-serif;padding:3px 8px;border-radius:999px;transform:rotate(4deg)}
+.nota .reac{display:flex;gap:6px;margin-top:8px;font-family:system-ui,sans-serif;flex-wrap:wrap}
+.nota.nube .reac{justify-content:center}
+.nota .reac button{display:inline-flex;align-items:center;gap:4px;border:1px solid #D8D3C7;background:rgba(255,255,255,.6);border-radius:999px;
+  padding:3px 8px;font-size:12px;color:#444;cursor:pointer;min-height:28px}
+.nota .reac button[aria-pressed="true"]{background:#FFE3E0;border-color:#FF8A80;color:#B3261E}
+.nota .reac button.yo[aria-pressed="true"]{background:#FFF4CC;border-color:#F5C542;color:#7A5B00}
+.nota .reac button:disabled{cursor:default;opacity:.85}
+.pz-vacio{font-family:system-ui,sans-serif;text-align:center;color:#A9ABAE;padding:30px 10px}
+.pz-hueco{border:2px dashed #6A6C70;border-radius:10px;color:#A9ABAE;font-size:18px;text-align:center;padding:22px 10px;margin:12px 0;break-inside:avoid;display:block;width:100%;box-sizing:border-box;background:none;cursor:pointer;font-family:inherit}
+/* hoja para escribir */
+.papeles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.papeles button{height:64px;border-radius:12px;border:1px solid var(--linea);background:var(--capa);color:var(--texto);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;cursor:pointer}
+.papeles button[aria-pressed="true"]{border:2.5px solid var(--texto)}
+.deseo-vista{background:#1C1D1F;border-radius:16px;padding:24px 18px 20px;display:flex;justify-content:center;margin:12px 0;
+  font-family:'Patrick Hand',system-ui,sans-serif}
+.deseo-vista .nota{width:220px;margin:0}
+.deseo-texto{width:100%;box-sizing:border-box;height:86px;border:none;border-radius:12px;padding:12px;font:inherit;font-size:16px;resize:none;
+  background:var(--capa);color:var(--texto)}
+.tarjeta-deseos{display:flex;align-items:center;gap:14px;background:#1C1D1F;color:#fff;border-radius:16px;padding:14px 16px;margin-bottom:18px;
+  cursor:pointer;border:none;width:100%;text-align:left;font:inherit}
+.tarjeta-deseos .a{font-family:'Dancing Script',cursive;font-size:34px;line-height:1;color:#F5C542}
+.tarjeta-deseos b{display:block;font-size:16px}
+.tarjeta-deseos small{display:block;color:#C9CACC;font-size:13px;margin-top:2px}
+@media (prefers-color-scheme:dark){.tarjeta-deseos,.pizarron{border:1px solid #3A3B3E}}
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Amatic+SC:wght@700&family=Patrick+Hand&display=swap">
 </head>
 <body>
 
@@ -1266,7 +1328,7 @@ const TITULOS = {
   inicio:'Inicio', datos:'Mis datos', horario:'Horario',
   calificaciones:'Calificaciones', asistencia:'Asistencia',
   documentos:'Documentos', reportes:'Mis reportes', buzon:'Buzón de quejas y sugerencias',
-  avisos:'Avisos', clave:'Cambiar contraseña'
+  avisos:'Avisos', clave:'Cambiar contraseña', deseos:'Deseos 2027'
 };
 
 $('#menu').addEventListener('click', e => {
@@ -1320,6 +1382,7 @@ async function irA(vista){
     else if(vista === 'avisos')         await verAvisos();
     else if(vista === 'clave')          verClave();
     else if(vista === 'buzon')          verBuzon();
+    else if(vista === 'deseos')         await verDeseos();
   } catch(e){
     $('#vista').innerHTML = `<div class="recado mal">No se pudieron cargar los datos. Revisa tu conexión y vuelve a intentar.</div>`;
   }
@@ -1375,6 +1438,7 @@ const TAB_DE = {inicio:'inicio', calificaciones:'calificaciones', asistencia:'as
 const cuentas = {avisos:0, reportes:0, documentos:0};
 const SVG_CHEV = '<svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
 const ICO = {
+  estrella:'<svg width="18" height="18" viewBox="0 0 24 24" fill="#F5C542" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.2 1.3-6.6L2.5 9.3l6.6-.8z"/></svg>',
   campana:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
   horario:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
   avisos:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
@@ -1444,6 +1508,7 @@ function abrirMas(){
       ${fila('avisos', ICO.avisos, '#FF9F0A', 'Avisos', cuentas.avisos)}
       ${fila('reportes', ICO.reportes, '#AF52DE', 'Mis reportes', cuentas.reportes)}
       ${fila('buzon', ICO.buzon, '#30B0C7', 'Buzón de quejas y sugerencias', 0)}
+      ${temporadaDeseos().visible ? fila('deseos', ICO.estrella, '#1C1D1F', 'Deseos 2027', 0) : ''}
     </div>
     <div class="lista" style="margin-top:18px">
       <button class="fila" id="masNotif">${cuadro(ICO.campana, '#FF3B30')}<span class="tx"><b>Notificaciones</b></span>${SVG_CHEV}</button>
@@ -1544,6 +1609,7 @@ async function verInicio(){
         : escapar(((a.nombres?.[0] ?? '') + (a.apellido_paterno?.[0] ?? '')).toUpperCase())}</button>
     </div>
     ${tarjetaTema()}
+    ${tarjetaDeseos()}
 
     <div class="widgets">
       <button class="widget" data-ir="asistencia" aria-label="Asistencia: ${porcAsis ?? 'sin registro'} por ciento">
@@ -1863,6 +1929,174 @@ function pintarAsistencia(res, d, meses, diasClase = []){
    El alumno solo envía. No hay historial: al enviar se muestra la confirmación
    y el formulario queda listo para otro mensaje. */
 let buzonTipo = 'SUGERENCIA';
+
+/* ==========================================================================
+   DESEOS 2027
+   Un deseo por alumno, editable hasta el 15 de enero. Se publica al
+   instante; la administración puede retirarlo. Reacciones sin comentarios.
+   Las fechas deben coincidir con las de la función portal-alumno.
+   ========================================================================== */
+const DESEOS_ABRE = '2026-12-01', DESEOS_CIERRA = '2027-01-15', DESEOS_VISIBLE_HASTA = '2027-01-31';
+let deseosDatos = null, deseosFiltro = 'todos';
+
+function temporadaDeseos(){
+  const hoy = new Date().toLocaleDateString('en-CA', {timeZone:'America/Cancun'});
+  return {visible: hoy >= DESEOS_ABRE && hoy <= DESEOS_VISIBLE_HASTA, abierta: hoy >= DESEOS_ABRE && hoy <= DESEOS_CIERRA};
+}
+
+function tarjetaDeseos(){
+  const t = temporadaDeseos();
+  if(!t.abierta) return '';
+  return `<button class="tarjeta-deseos" onclick="irA('deseos')">
+    <span class="a">2027</span>
+    <span style="flex:1"><b>¿Qué deseas para el próximo año?</b>
+      <small>Escríbelo en el tablero de deseos de la escuela.</small></span>${SVG_CHEV}</button>`;
+}
+
+// Giro de cada papel: siempre el mismo para el mismo deseo
+const giroDeseo = id => ((id * 37) % 9) - 4;
+
+function notaHTML(d, conReacciones = true){
+  const papel = {FOTO:'foto', NUBE:'nube', GLOBO:'globo', HOJA:'hoja'}[d.papel] || 'foto';
+  const pulso = (tipo, n, txt, clase) => {
+    const mia = (d.mias || []).includes(tipo);
+    return `<button class="${clase}" data-reac="${tipo}" data-id="${d.id}" aria-pressed="${mia}" ${d.es_mio ? 'disabled' : ''}
+      aria-label="${txt}${n ? ', ' + n : ''}">${clase === 'cor'
+        ? `<svg width="13" height="13" viewBox="0 0 24 24" fill="${mia ? '#E2554A' : 'none'}" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.5-9.3C1 8 3.4 4.5 7 4.5c2 0 3.5 1.1 5 3 1.5-1.9 3-3 5-3 3.6 0 6 3.5 4.5 7.2C19.5 16.4 12 21 12 21z"/></svg>`
+        : '<span aria-hidden="true">🙌</span>'}${clase === 'yo' ? ' Yo también' : ''}${n ? ' ' + n : ''}</button>`;
+  };
+  return `<div class="nota ${papel}${d.es_mio ? ' mia' : ''}" style="--giro:${giroDeseo(d.id)}deg">
+    ${d.es_mio ? '<span class="etq">Tu deseo</span>' : ''}
+    <div class="m">${escapar(d.mensaje)}</div>
+    <div class="f">-${escapar(d.firma)}${d.grupo ? ', ' + escapar(d.grupo) : ''}</div>
+    ${conReacciones ? `<div class="reac">${pulso('CORAZON', d.corazones, 'Me gusta', 'cor')}${pulso('YO_TAMBIEN', d.yo_tambien, 'Yo también', 'yo')}</div>` : ''}
+  </div>`;
+}
+
+async function verDeseos(forzar = true){
+  const r = await llamar('portal-alumno', {accion:'deseos_tablero', token:sesion.token});
+  if(document.body.dataset.vista !== 'deseos') return;
+  if(!r.ok){ $('#vista').innerHTML = `<div class="recado mal">${escapar(r.error || 'No se pudo abrir el tablero.')}</div>`; return; }
+  deseosDatos = r;
+  pintarDeseos();
+}
+
+function pintarDeseos(){
+  const r = deseosDatos;
+  const mio = r.mio && !r.mio.borrado ? r.mio : null;
+  let lista = r.deseos.slice();
+  if(deseosFiltro === 'grupo') lista = lista.filter(d => r.mi_grupo && d.grupo === r.mi_grupo);
+  if(deseosFiltro === 'todos') lista.sort((a, b) => ((a.id * 7919) % 101) - ((b.id * 7919) % 101) || b.id - a.id);
+  // El propio siempre primero
+  lista.sort((a, b) => (b.es_mio ? 1 : 0) - (a.es_mio ? 1 : 0));
+
+  const abierta = r.temporada.abierta;
+  $('#vista').innerHTML = `<div class="pizarron">
+    <div class="pz-cab">
+      <svg class="deco" width="110" height="54" viewBox="0 0 120 54" style="left:0;top:0" aria-hidden="true">
+        <path d="M14 4l3 8 8 1-6 6 2 8-7-4-7 4 2-8-6-6 8-1z" fill="#fff"/>
+        <path d="M40 14l2 5 5 1-4 3 1 5-4-3-4 3 1-5-4-3 5-1z" fill="none" stroke="#fff" stroke-width="1.6"/>
+        <circle cx="66" cy="10" r="2" fill="#F5C542"/><circle cx="78" cy="22" r="1.6" fill="#F5C542"/></svg>
+      <svg class="deco" width="70" height="60" viewBox="0 0 70 60" style="right:0;top:0" aria-hidden="true">
+        <path d="M12 44c-8 0-10-12-1-13 0-10 14-12 17-4 5-8 20-6 19 5 9 0 10 12 1 12z" fill="none" stroke="#fff" stroke-width="2"/>
+        <path d="M52 12a9 9 0 1 0 6 15 7 7 0 1 1-6-15z" fill="#F5C542"/></svg>
+      <div class="anio">2027</div>
+      <div class="tit">MIS DESEOS</div>
+      <svg width="130" height="12" viewBox="0 0 130 12" aria-hidden="true"><path d="M3 8c20-6 40 4 62-1s42-5 62 1" fill="none" stroke="#F5C542" stroke-width="3" stroke-linecap="round"/></svg>
+      <div class="pz-cuenta">${r.deseos.length} deseo${r.deseos.length === 1 ? '' : 's'} en el tablero</div>
+    </div>
+    ${r.mio?.borrado ? `<div class="pz-aviso">Tu deseo fue retirado por la administración. ${abierta ? 'Puedes escribir otro.' : ''}</div>` : ''}
+    ${abierta ? `<button class="pz-escribir" id="pzEscribir">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">${mio
+          ? '<path d="M4 20h4L19 9l-4-4L4 16z"/>' : '<path d="M12 5v14M5 12h14"/>'}</svg>${mio ? 'Cambiar mi deseo' : 'Escribir mi deseo'}</button>`
+      : `<div class="pz-aviso">La temporada para escribir terminó el 15 de enero. El tablero queda como recuerdo.</div>`}
+    <div class="pz-filtros" role="group" aria-label="Filtrar deseos">
+      ${[['todos','Todos'],['grupo','Mi grupo'],['recientes','Recientes']].map(([k, t]) =>
+        `<button data-f="${k}" aria-pressed="${deseosFiltro === k}">${t}</button>`).join('')}
+    </div>
+    ${lista.length ? `<div class="pz-notas">
+        ${!mio && abierta ? '<button class="pz-hueco" id="pzHueco">Aquí va tu deseo…</button>' : ''}
+        ${lista.map(d => notaHTML(d)).join('')}</div>`
+      : `<div class="pz-vacio">${deseosFiltro === 'grupo' ? 'Nadie de tu grupo ha escrito todavía.' : 'El tablero está vacío.'}
+          ${abierta && !mio ? '<br>¡Sé el primero en escribir tu deseo!' : ''}</div>`}
+  </div>`;
+
+  $('#pzEscribir')?.addEventListener('click', escribirDeseo);
+  $('#pzHueco')?.addEventListener('click', escribirDeseo);
+  $$('#vista .pz-filtros button').forEach(b => b.addEventListener('click', () => { deseosFiltro = b.dataset.f; pintarDeseos(); }));
+  $$('#vista [data-reac]').forEach(b => b.addEventListener('click', () => reaccionarDeseo(b)));
+}
+
+async function reaccionarDeseo(b){
+  const id = Number(b.dataset.id), tipo = b.dataset.reac;
+  const d = deseosDatos.deseos.find(x => x.id === id);
+  if(!d || d.es_mio) return;
+  // Cambia en pantalla de inmediato; luego se corrige con lo que diga el servidor
+  const ya = d.mias.includes(tipo);
+  d.mias = ya ? d.mias.filter(x => x !== tipo) : [...d.mias, tipo];
+  if(tipo === 'CORAZON') d.corazones += ya ? -1 : 1; else d.yo_tambien += ya ? -1 : 1;
+  pintarDeseos();
+  const r = await llamar('portal-alumno', {accion:'deseo_reaccionar', token:sesion.token, deseo_id:id, tipo});
+  if(r.ok){ d.corazones = r.corazones; d.yo_tambien = r.yo_tambien; d.mias = r.mias; }
+  if(document.body.dataset.vista === 'deseos') pintarDeseos();
+}
+
+function escribirDeseo(){
+  const r = deseosDatos;
+  const mio = r.mio && !r.mio.borrado ? r.mio : null;
+  let papel = mio?.papel || 'FOTO';
+  const PAPELES = [
+    ['FOTO', 'Foto', '<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="5" y="4" width="16" height="19" fill="#F4F1EA" stroke="#999"/><rect x="9" y="1" width="8" height="5" fill="#7DA7E8"/></svg>'],
+    ['NUBE', 'Nube', '<svg width="30" height="22" viewBox="0 0 30 22" aria-hidden="true"><path d="M6 20c-6 0-6-8 0-8 0-8 10-10 12-3 3-5 12-3 11 3 3 1 3 8-2 8z" fill="#F4F1EA" stroke="#999"/></svg>'],
+    ['GLOBO', 'Globo', '<svg width="26" height="24" viewBox="0 0 26 24" aria-hidden="true"><path d="M5 2h16a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H9l-6 4 1-5a4 4 0 0 1-3-3V6a4 4 0 0 1 4-4z" fill="#F4F1EA" stroke="#999"/></svg>'],
+    ['HOJA', 'Hoja', '<svg width="22" height="26" viewBox="0 0 22 26" aria-hidden="true"><rect x="2" y="2" width="18" height="22" fill="#F4F1EA" stroke="#999"/><path d="M5 9h12M5 13h12M5 17h12" stroke="#bbb"/></svg>']];
+  const h = abrirHoja(`
+    <div class="cab"><h3>Mi deseo para 2027</h3><button class="listo" data-cerrar>Cancelar</button></div>
+    <div class="etiqueta-seccion">Elige tu papel</div>
+    <div class="papeles" role="group" aria-label="Papel">${PAPELES.map(([k, t, ico]) =>
+      `<button type="button" data-p="${k}" aria-pressed="${k === papel}">${ico}${t}</button>`).join('')}</div>
+    <div class="deseo-vista" id="deseoVista"></div>
+    <label class="etiqueta-seccion" for="deseoTexto">Tu deseo</label>
+    <textarea id="deseoTexto" class="deseo-texto" maxlength="150" placeholder="Deseo que este año…">${escapar(mio?.mensaje || '')}</textarea>
+    <div style="display:flex;justify-content:space-between;font-size:12.5px;color:var(--texto-suave);margin:4px 4px 0">
+      <span>Sé positivo: lo leerá toda la escuela.</span><span id="deseoCuenta">0/150</span></div>
+    <p class="nota-campo">Se firma como <b>-${escapar(r.mi_firma)}${r.mi_grupo ? ', ' + escapar(r.mi_grupo) : ''}</b>. Solo puedes tener un deseo;
+      podrás cambiarlo hasta el 15 de enero. La administración ve tu nombre completo y puede retirar mensajes inapropiados.</p>
+    <div id="deseoRecado"></div>
+    <button class="boton" id="deseoGuardar" style="width:100%;margin-top:14px;background:#1C1D1F;color:#F5C542">${mio ? 'Guardar cambios' : 'Pegar en el pizarrón'}</button>
+  `, 'Escribir mi deseo');
+
+  const tx = h.querySelector('#deseoTexto');
+  const vista = () => {
+    const m = tx.value.trim() || 'Deseo que este año…';
+    h.querySelector('#deseoVista').innerHTML = notaHTML({id: mio?.id || 7, papel, mensaje: m, firma: r.mi_firma, grupo: r.mi_grupo}, false);
+    h.querySelector('#deseoCuenta').textContent = `${tx.value.length}/150`;
+  };
+  h.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', () => {
+    papel = b.dataset.p;
+    h.querySelectorAll('[data-p]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    vista();
+  }));
+  tx.addEventListener('input', vista);
+  vista();
+  h.querySelector('#deseoGuardar').addEventListener('click', async ev => {
+    const bt = ev.currentTarget;
+    const mensaje = tx.value.trim();
+    if(mensaje.length < 5) return recado('#deseoRecado', 'Escribe tu deseo (al menos unas palabras).');
+    bt.disabled = true; bt.textContent = 'Guardando…';
+    const res = await llamar('portal-alumno', {accion:'deseo_guardar', token:sesion.token, mensaje, papel});
+    if(!res.ok){
+      recado('#deseoRecado', res.error || 'No se pudo guardar.');
+      bt.disabled = false; bt.textContent = mio ? 'Guardar cambios' : 'Pegar en el pizarrón';
+      return;
+    }
+    cerrarHoja();
+    deseosDatos = res; deseosFiltro = 'todos';
+    pintarDeseos();
+    window.scrollTo({top:0, behavior:'smooth'});
+  });
+}
+
 function verBuzon(enviado = false){
   const TIPOS = [
     ['SUGERENCIA', 'Sugerencia', 'Una idea para mejorar', '💡'],

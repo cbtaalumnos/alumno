@@ -375,7 +375,26 @@ table.datos input.celda{border-radius:6px}
 }
 
 @media (prefers-reduced-motion:reduce){*{transition:none !important}}
+
+/* Deseos 2027 */
+.deseos-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.deseo-adm{background:#fff;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.deseo-adm .m{font-size:15px;line-height:1.45}
+.deseo-adm .q{font-size:12.5px;color:var(--texto-suave);line-height:1.45}
+.deseo-adm .pie{display:flex;align-items:center;gap:8px;margin-top:auto;padding-top:4px}
+.pantalla-deseos{position:fixed;inset:0;z-index:999;background:#1C1D1F;color:#fff;display:grid;grid-template-columns:minmax(280px,34%) 1fr;
+  align-items:center;padding:4vh 5vw;gap:4vw;font-family:'Patrick Hand',system-ui,sans-serif;overflow:hidden}
+.pantalla-deseos .anio{font-family:'Dancing Script',cursive;font-size:clamp(70px,10vw,150px);line-height:1}
+.pantalla-deseos .tit{font-family:'Amatic SC',cursive;font-size:clamp(36px,4.6vw,76px);letter-spacing:6px;line-height:1}
+.pantalla-deseos .info{font-family:system-ui,sans-serif;font-size:clamp(15px,1.5vw,22px);color:#C9CACC;line-height:1.45;margin-top:3vh}
+.pantalla-deseos .papel{background:#F4F1EA;color:#222;padding:4vh 3vw;box-shadow:0 14px 40px rgba(0,0,0,.6);position:relative;
+  transition:opacity .6s,transform .6s;max-width:900px}
+.pantalla-deseos .papel::before{content:"";position:absolute;top:-16px;left:calc(50% - 55px);width:110px;height:32px;background:#7DA7E8;opacity:.85;transform:rotate(3deg)}
+.pantalla-deseos .papel .m{font-size:clamp(30px,3.8vw,58px);line-height:1.2}
+.pantalla-deseos .papel .f{font-size:clamp(24px,2.8vw,42px);color:#555;margin-top:2vh}
+.pantalla-deseos .cerrar{position:absolute;top:16px;right:18px;background:rgba(255,255,255,.12);color:#fff;border:none;border-radius:10px;padding:8px 14px;font:14px system-ui,sans-serif;cursor:pointer}
 </style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Amatic+SC:wght@700&family=Patrick+Hand&display=swap">
 </head>
 <body>
 
@@ -439,6 +458,7 @@ table.datos input.celda{border-radius:6px}
       <div class="menu-grupo">Comunicación</div>
       <button data-vista="avisos"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></span> Avisos</button>
       <button data-vista="buzon"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 6.5 12 13l8.5-6.5"/></svg></span> Buzón</button>
+      <button data-vista="deseos"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.4.8-4.7 4.5 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.5 6.4-.8z"/></svg></span> Deseos 2027</button>
       <button data-vista="notificaciones"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></span> Notificaciones</button>
       <button data-vista="apariencia"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></span> Apariencia</button>
 
@@ -891,7 +911,7 @@ const TITULOS = {
   tablero:'Tablero', alumnos:'Alumnos', uso:'Uso del portal', documentos:'Documentos',
   reportes:'Reportes', asignaciones:'Materias por grupo',
   horarios:'Horarios', grupos:'Grupos', materias:'Materias', docentes:'Docentes', modulos:'Módulos y submódulos',
-  carreras:'Carreras', periodos:'Periodos', avisos:'Avisos', buzon:'Buzón de quejas y sugerencias', usuarios:'Usuarios del panel', notificaciones:'Notificaciones al alumno', apariencia:'Apariencia del portal',
+  carreras:'Carreras', periodos:'Periodos', avisos:'Avisos', buzon:'Buzón de quejas y sugerencias', deseos:'Deseos 2027', usuarios:'Usuarios del panel', notificaciones:'Notificaciones al alumno', apariencia:'Apariencia del portal',
   importar:'Importar Excel', asistencia:'Asistencia', respaldo:'Respaldo de datos',
   cierre:'Cierre de ciclo', clave:'Mi contraseña'
 };
@@ -942,6 +962,7 @@ async function irA(vista){
     else if(vista==='avisos')         await verCatalogo('avisos');
     else if(vista==='notificaciones') await verNotificaciones();
     else if(vista==='buzon')          await verBuzon();
+    else if(vista==='deseos')         await verDeseosAdmin();
     else if(vista==='usuarios')       await verUsuarios();
     else if(vista==='apariencia')     await verApariencia();
     else if(vista==='clave')          verClave();
@@ -5462,6 +5483,141 @@ async function verUso(){
 let filtroBuzon = {estado:'sin_leer', tipo:''};
 const TIPO_BUZON = {QUEJA:['Queja','cae'], SUGERENCIA:['Sugerencia','info'], FELICITACION:['Felicitación','va'], OTRO:['Otro','espera']};
 
+
+/* ==========================================================================
+   DESEOS 2027
+   Los alumnos publican al instante desde su portal (Más › Deseos 2027).
+   Aquí se ven con el nombre completo y se pueden retirar o restaurar.
+   ========================================================================== */
+let filtroDeseos = {estado:'publicados', grupo:'', busca:''};
+const PAPEL_DESEO = {FOTO:'Foto', NUBE:'Nube', GLOBO:'Globo', HOJA:'Hoja'};
+
+async function verDeseosAdmin(){
+  const [r, ra] = await Promise.all([
+    api('deseos_listar'),
+    api('listar', {tabla:'alumnos', columnas:'id,activo', limite:3000})]);
+  if(!r.ok) throw new Error(r.error);
+  if(vistaActual !== 'deseos') return;
+  const todos = r.deseos || [];
+  const publicados = todos.filter(d => !d.borrado), borrados = todos.filter(d => d.borrado);
+  const activos = ra.ok ? ra.datos.filter(a => a.activo !== false).length : 0;
+  const reacciones = publicados.reduce((s, d) => s + d.corazones + d.yo_tambien, 0);
+  const grupos = [...new Set(todos.map(d => d.grupo).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es', {numeric:true}));
+  const q = filtroDeseos.busca.trim().toLowerCase();
+  const lista = (filtroDeseos.estado === 'borrados' ? borrados : publicados)
+    .filter(d => (!filtroDeseos.grupo || d.grupo === filtroDeseos.grupo)
+      && (!q || (d.mensaje + ' ' + d.alumno + ' ' + d.firma).toLowerCase().includes(q)));
+  const fechaHora = t => new Date(t).toLocaleString('es-MX', {timeZone:'America/Cancun', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
+  const pct = activos ? Math.round(100 * publicados.length / activos) : 0;
+
+  $('#vista').innerHTML = `
+    <div class="medidores" style="margin-bottom:18px">
+      <div class="medidor"><div class="r">Deseos en el tablero</div><div class="v">${publicados.length}</div></div>
+      <div class="medidor"><div class="r">Alumnos que participaron</div><div class="v">${pct}%</div>
+        <div class="r" style="margin-top:2px">${publicados.length} de ${activos}</div></div>
+      <div class="medidor"><div class="r">Reacciones</div><div class="v">${reacciones}</div></div>
+      <div class="medidor"><div class="r">Retirados</div><div class="v">${borrados.length}</div></div>
+    </div>
+    <div class="herramientas" style="align-items:flex-end">
+      <div class="pestanas" role="tablist">
+        <button data-estado="publicados" class="${filtroDeseos.estado === 'publicados' ? 'activo' : ''}">En el tablero (${publicados.length})</button>
+        <button data-estado="borrados" class="${filtroDeseos.estado === 'borrados' ? 'activo' : ''}">Retirados (${borrados.length})</button>
+      </div>
+      <div class="campo" style="margin:0"><label for="dGrupo">Grupo</label>
+        <select id="dGrupo"><option value="">Todos</option>${grupos.map(g =>
+          `<option${filtroDeseos.grupo === g ? ' selected' : ''}>${escapar(g)}</option>`).join('')}</select></div>
+      <div class="campo" style="margin:0;min-width:200px"><label for="dBusca">Buscar</label>
+        <input id="dBusca" type="search" placeholder="Palabra o nombre" value="${escapar(filtroDeseos.busca)}"></div>
+      <span style="flex:1"></span>
+      <button class="boton tenue chico" id="dPantalla"${publicados.length ? '' : ' disabled'}>Modo pantalla</button>
+      <button class="boton tenue chico" id="dExportar">Exportar a Excel</button>
+    </div>
+    ${lista.length ? `<div class="deseos-grid">${lista.map(d => `
+      <div class="deseo-adm"${d.borrado ? ' style="opacity:.75"' : ''}>
+        <div class="m">${escapar(d.mensaje)}</div>
+        <div class="q"><b style="color:var(--texto)">-${escapar(d.firma)}${d.grupo ? ', ' + escapar(d.grupo) : ''}</b><br>
+          ${escapar(d.alumno)}${d.matricula ? ' · ' + escapar(d.matricula) : ''}<br>
+          ${escapar(PAPEL_DESEO[d.papel] || d.papel)} · ${escapar(fechaHora(d.actualizado_en || d.creado_en))}${
+            d.borrado && d.borrado_en ? '<br>Retirado el ' + escapar(fechaHora(d.borrado_en)) : ''}</div>
+        <div class="pie">
+          <span style="font-size:12.5px;color:var(--texto-suave)">♥ ${d.corazones} · Yo también ${d.yo_tambien}</span>
+          <span style="flex:1"></span>
+          ${esVisor ? '' : d.borrado
+            ? `<button class="boton tenue chico dAccion" data-id="${d.id}" data-a="deseo_restaurar">Volver a publicar</button>`
+            : `<button class="boton tenue chico dAccion" data-id="${d.id}" data-a="deseo_borrar" style="color:var(--rojo)">Retirar</button>`}
+        </div>
+      </div>`).join('')}</div>`
+    : `<div class="tarjeta"><div class="vacio"><div class="g">★</div><p>${filtroDeseos.estado === 'borrados'
+        ? 'No has retirado ningún deseo.' : (q || filtroDeseos.grupo ? 'Ningún deseo coincide con el filtro.' : 'Todavía nadie ha escrito su deseo.')}</p></div></div>`}
+    <p style="font-size:12.5px;color:var(--texto-suave);margin-top:14px;max-width:85ch">Los alumnos escriben desde su portal (Más › Deseos 2027)
+      del 1 de diciembre al 15 de enero; el tablero queda visible hasta el 31 de enero. Cada alumno tiene un solo deseo y se publica al instante.
+      Las groserías más comunes se bloquean solas. Al retirar un deseo, el alumno ve «Tu deseo fue retirado por la administración» y puede escribir otro.</p>`;
+
+  $$('#vista .pestanas button').forEach(b => b.addEventListener('click', () => { filtroDeseos.estado = b.dataset.estado; irA('deseos'); }));
+  $('#dGrupo').addEventListener('change', e => { filtroDeseos.grupo = e.target.value; irA('deseos'); });
+  $('#dBusca').addEventListener('keydown', e => { if(e.key === 'Enter'){ filtroDeseos.busca = e.target.value; irA('deseos'); } });
+  $('#dBusca').addEventListener('search', e => { filtroDeseos.busca = e.target.value; irA('deseos'); });
+  $$('#vista .dAccion').forEach(b => b.addEventListener('click', async () => {
+    const borrar = b.dataset.a === 'deseo_borrar';
+    if(borrar && !confirm('¿Retirar este deseo del tablero? El alumno podrá escribir otro.')) return;
+    b.disabled = true;
+    const x = await api(b.dataset.a, {id:Number(b.dataset.id)});
+    if(!x.ok){ alert(x.error); b.disabled = false; return; }
+    irA('deseos');
+  }));
+  $('#dPantalla').addEventListener('click', () => pantallaDeseos(publicados, activos));
+  $('#dExportar').addEventListener('click', () => exportarCSV('deseos_2027', lista.map(d => ({
+    fecha: fechaHora(d.actualizado_en || d.creado_en), alumno: d.alumno, matricula: d.matricula || '', grupo: d.grupo || '',
+    firma: '-' + d.firma, deseo: d.mensaje, papel: PAPEL_DESEO[d.papel] || d.papel,
+    me_gusta: d.corazones, yo_tambien: d.yo_tambien, estado: d.borrado ? 'Retirado' : 'En el tablero'})),
+    ['fecha','alumno','matricula','grupo','firma','deseo','papel','me_gusta','yo_tambien','estado']));
+}
+
+// Pantalla completa para TVs o eventos: un deseo a la vez, cada 8 segundos
+function pantallaDeseos(lista, activos){
+  const orden = lista.slice().sort(() => Math.random() - .5);
+  const faltan = Math.ceil((new Date('2027-01-01T00:00:00-05:00') - new Date()) / 86400000);
+  const capa = document.createElement('div');
+  capa.className = 'pantalla-deseos';
+  capa.innerHTML = `
+    <div>
+      <div class="anio">2027</div>
+      <div class="tit">DESEOS DEL CBTA 291</div>
+      <svg width="300" height="16" viewBox="0 0 300 16" aria-hidden="true"><path d="M4 10c50-8 100 6 150-2s100-6 142 2" fill="none" stroke="#F5C542" stroke-width="4" stroke-linecap="round"/></svg>
+      <div class="info">${lista.length} deseos de ${activos} alumnos.<br>Escribe el tuyo en tu portal: Más › Deseos 2027.
+        ${faltan > 0 ? `<br><br>Faltan <b style="color:#F5C542;font-size:1.5em">${faltan}</b> día${faltan === 1 ? '' : 's'} para el 2027` : ''}</div>
+    </div>
+    <div style="display:flex;justify-content:center"><div class="papel" id="pdPapel"></div></div>
+    <button class="cerrar" id="pdCerrar">Salir (Esc)</button>`;
+  document.body.appendChild(capa);
+  let enPantalla = false;
+  capa.requestFullscreen?.().then(() => { enPantalla = true; }).catch(() => {});
+  // Si el navegador sale de pantalla completa (Esc), también se cierra
+  const alSalirPantalla = () => { if(enPantalla && !document.fullscreenElement) salir(); };
+  document.addEventListener('fullscreenchange', alSalirPantalla);
+  let i = 0;
+  const mostrar = () => {
+    const d = orden[i % orden.length], p = capa.querySelector('#pdPapel');
+    p.style.opacity = 0; p.style.transform = 'rotate(0deg) scale(.96)';
+    setTimeout(() => {
+      p.innerHTML = `<div class="m">${escapar(d.mensaje)}</div><div class="f">-${escapar(d.firma)}${d.grupo ? ', ' + escapar(d.grupo) : ''}</div>`;
+      p.style.opacity = 1; p.style.transform = `rotate(${(d.id % 5) - 2}deg)`;
+    }, 450);
+    i++;
+  };
+  mostrar();
+  const reloj = setInterval(mostrar, 8000);
+  const salir = () => {
+    clearInterval(reloj); document.removeEventListener('keydown', tecla);
+    document.removeEventListener('fullscreenchange', alSalirPantalla); enPantalla = false;
+    if(document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    capa.remove();
+  };
+  const tecla = e => { if(e.key === 'Escape') salir(); if(e.key === 'ArrowRight'){ clearInterval(reloj); mostrar(); } };
+  document.addEventListener('keydown', tecla);
+  capa.querySelector('#pdCerrar').addEventListener('click', salir);
+}
+
 async function verBuzon(){
   const r = await api('buzon_listar');
   if(!r.ok) throw new Error(r.error);
@@ -5569,7 +5725,7 @@ async function verAsistencia(){
             La asistencia se copia sola del portal docente cada 15 minutos.
             ${horaSync ? `Última copia: <b>${escapar(horaSync)}</b>` : ''}${hastaSync ? `, con datos hasta el <b>${escapar(hastaSync)}</b>` : ''}.
             ${est.no_encontrados ? `<br>${est.no_encontrados} registros no se copiaron porque su ID del portal docente no coincide con ninguna matrícula de aquí.` : ''}
-            El día de hoy se agrega después de las 2:30 p. m., cuando ya se sabe quién faltó.
+            El día de hoy se agrega después de las 11:00 a. m., cuando ya se sabe quién faltó.
           </p>`}
       </div>
     </div>
