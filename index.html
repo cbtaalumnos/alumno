@@ -178,9 +178,20 @@ a{color:var(--verde);text-underline-offset:2px}
   border-radius:9px;padding:1px 7px;min-width:19px;text-align:center}
 .marca-nuevo{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;
   background:#E5483B;color:#fff;font-size:10.5px;font-weight:700;letter-spacing:.03em;vertical-align:2px}
-.activar-avisos{display:flex;gap:14px;align-items:flex-start;background:#fff;border:1px solid var(--linea);
-  border-left:4px solid var(--verde);border-radius:var(--radio);padding:15px 17px;margin-bottom:18px}
-.activar-avisos .g{font-size:26px;line-height:1}
+.activar-avisos{display:flex;gap:14px;align-items:flex-start;background:var(--capa);border:none;
+  border-radius:16px;padding:15px 16px;margin-bottom:18px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.activar-avisos .g{width:40px;height:40px;border-radius:10px;background:#FF3B30;color:#fff;display:grid;place-items:center;flex:none}
+.activar-avisos .g svg{width:22px;height:22px}
+.notif-estado{display:flex;gap:14px;align-items:center;background:var(--capa);border-radius:14px;padding:14px 15px;margin-bottom:14px}
+.notif-estado .g{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:#fff;flex:none}
+.notif-estado b{display:block;font-size:16px}
+.notif-estado small{display:block;color:var(--texto-suave);font-size:13.5px;margin-top:2px;line-height:1.35}
+.notif-lista{background:var(--capa);border-radius:14px;padding:4px 15px;margin-bottom:14px}
+.notif-lista div{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--linea);font-size:14.5px}
+.notif-lista div:last-child{border-bottom:none}
+.notif-lista span{width:22px;text-align:center;flex:none}
+.notif-pasos{font-size:14px;color:var(--texto-suave);line-height:1.45;margin:0 2px 14px}
+.notif-pasos ol{padding-left:20px;margin-top:6px}
 .activar-avisos h4{font-size:15px;margin-bottom:4px}
 .activar-avisos p{font-size:13.5px;color:var(--texto-suave);max-width:62ch}
 .activar-avisos .acciones{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
@@ -1111,13 +1122,79 @@ async function bajaNotificaciones(){
   } catch(_) {}
 }
 
+// Los errores del navegador vienen en inglés; se explican en español
+function textoErrorPush(e){
+  const m = String(e && e.message || '');
+  return /configuradas/.test(m) ? m
+    : navigator.brave ? 'Brave trae apagadas las notificaciones de páginas. Abre brave://settings/privacy, activa «Usar los servicios de Google para mensajes push» y vuelve a intentarlo.'
+    : /denied|NotAllowed/i.test(m + (e && e.name)) ? 'El navegador no dio permiso. Revisa los permisos de notificaciones de esta página.'
+    : 'Tu navegador no pudo registrarse para recibir notificaciones. Prueba desde Chrome.';
+}
+
+async function suscritoAqui(){
+  if(!pushPosible || Notification.permission !== 'granted') return false;
+  try {
+    const reg = registroSW || await navigator.serviceWorker.getRegistration();
+    return !!(reg && await reg.pushManager.getSubscription());
+  } catch(_){ return false; }
+}
+
+/* Hoja «Notificaciones» (Más › Notificaciones): siempre a la mano, aunque
+   el alumno haya tocado «Ahora no» en la tarjeta del Inicio. */
+async function abrirNotificaciones(){
+  const activas = await suscritoAqui();
+  const estado = (color, titulo, texto) => `<div class="notif-estado">
+    <div class="g" style="background:${color}">${ICO.campana}</div>
+    <div><b>${titulo}</b><small>${texto}</small></div></div>`;
+  const lista = `<div class="notif-lista">
+    <div><span>✅</span>Tu llegada a la escuela, con la hora</div>
+    <div><span>⏰</span>Retardos</div>
+    <div><span>❌</span>Faltas (si no llegaste antes de las 11:00)</div>
+    <div><span>📝</span>Faltas justificadas y pases de salida</div>
+    <div><span>📢</span>Avisos de la escuela y reportes nuevos</div></div>`;
+
+  let cuerpo;
+  if(activas){
+    cuerpo = estado('#34C759', 'Activadas en este teléfono', 'Te llegan aunque no tengas el portal abierto.') + lista;
+  } else if(esIOS && !esApp){
+    cuerpo = estado('#8E8E93', 'Primero agrega el portal a tu inicio', 'En iPhone solo funcionan con el portal abierto desde su ícono.')
+      + `<div class="notif-pasos"><ol>
+        <li>Toca <b>Compartir</b> (el cuadro con la flecha hacia arriba).</li>
+        <li>Elige <b>«Agregar a pantalla de inicio»</b>.</li>
+        <li>Abre el portal desde ese ícono y vuelve aquí: Más › Notificaciones.</li></ol></div>` + lista;
+  } else if(!pushPosible){
+    cuerpo = estado('#8E8E93', 'Este navegador no las permite', 'Abre el portal en Chrome para recibirlas.') + lista;
+  } else if(Notification.permission === 'denied'){
+    cuerpo = estado('#FF9500', 'Están bloqueadas', 'Toca el candado junto a la dirección de la página, entra a <b>Permisos</b> y activa <b>Notificaciones</b>. Luego vuelve aquí.') + lista;
+  } else {
+    cuerpo = estado('#FF3B30', 'Todavía no están activadas', 'Actívalas para enterarte al momento de lo que se registra en la escuela.') + lista
+      + `<button class="boton" id="btnNotifActivar" style="width:100%">Activar notificaciones</button><div id="recadoNotif" style="margin-top:10px"></div>`;
+  }
+
+  const h = abrirHoja(`<div class="cab"><h3>Notificaciones</h3><button class="listo" data-cerrar>Listo</button></div>${cuerpo}`, 'Notificaciones');
+  const bt = h.querySelector('#btnNotifActivar');
+  if(bt) bt.addEventListener('click', async () => {
+    bt.disabled = true; bt.textContent = 'Activando…';
+    try {
+      const permiso = await Notification.requestPermission();
+      if(permiso !== 'granted') throw Object.assign(new Error('denied'), {name:'NotAllowedError'});
+      await suscribir();
+      $('#cajaAvisos')?.remove();
+      abrirNotificaciones();
+    } catch(e){
+      recado('#recadoNotif', textoErrorPush(e));
+      bt.disabled = false; bt.textContent = 'Activar notificaciones';
+    }
+  });
+}
+
 // Tarjeta del Inicio que invita a activar las notificaciones
 async function tarjetaNotificaciones(){
   const omitida = Number(guardado.lee('cbta291_avisos_omitir') || 0);
   if(Date.now() - omitida < 7 * 24 * 3600 * 1000) return '';
 
   if(esIOS && !esApp){
-    return `<div class="activar-avisos" id="cajaAvisos"><div class="g">🔔</div><div>
+    return `<div class="activar-avisos" id="cajaAvisos"><div class="g">${ICO.campana}</div><div>
       <h4>Recibe los avisos en tu iPhone</h4>
       <p>Toca el botón <b>Compartir</b> (el cuadro con la flecha hacia arriba) y elige
       <b>«Agregar a pantalla de inicio»</b>. Luego abre el portal desde ese ícono y
@@ -1128,17 +1205,17 @@ async function tarjetaNotificaciones(){
   if(!pushPosible) return '';
   if(Notification.permission === 'granted') return '';
   if(Notification.permission === 'denied'){
-    return `<div class="activar-avisos" id="cajaAvisos"><div class="g">🔕</div><div>
+    return `<div class="activar-avisos" id="cajaAvisos"><div class="g" style="background:#8E8E93">${ICO.campana}</div><div>
       <h4>Las notificaciones están bloqueadas</h4>
-      <p>Para recibir avisos y reportes en tu teléfono, toca el candado junto a la
+      <p>Para recibir tu asistencia, avisos y reportes en tu teléfono, toca el candado junto a la
       dirección de la página, entra a <b>Permisos</b> y activa <b>Notificaciones</b>.</p>
       <div class="acciones"><button class="boton tenue chico" id="btnOmitirAvisos">Entendido</button></div>
     </div></div>`;
   }
-  return `<div class="activar-avisos" id="cajaAvisos"><div class="g">🔔</div><div>
-    <h4>Entérate al momento</h4>
-    <p>Activa las notificaciones y te llegarán al teléfono los avisos de la escuela
-    y cuando tengas un reporte nuevo, aunque no tengas el portal abierto.</p>
+  return `<div class="activar-avisos" id="cajaAvisos"><div class="g">${ICO.campana}</div><div>
+    <h4>Activa las notificaciones</h4>
+    <p>Te avisaremos en este teléfono cuando se registre tu llegada, un retardo,
+    una falta o una justificación, y cuando haya avisos o reportes nuevos.</p>
     <div class="acciones">
       <button class="boton chico" id="btnActivarAvisos">Activar notificaciones</button>
       ${eventoInstalar ? '<button class="boton tenue chico" id="btnInstalar">Instalar como app</button>' : ''}
@@ -1171,18 +1248,11 @@ function engancharTarjetaNotificaciones(){
         return;
       }
       await suscribir();
-      $('#cajaAvisos').innerHTML = `<div class="g">✅</div><div><h4>¡Listo!</h4>
-        <p>Te avisaremos en este teléfono cuando haya un aviso o un reporte nuevo.</p></div>`;
+      $('#cajaAvisos').innerHTML = `<div class="g" style="background:#34C759">${ICO.ok}</div><div><h4>¡Listo!</h4>
+        <p>Desde ahora te llegarán a este teléfono tu asistencia, avisos y reportes.</p></div>`;
       setTimeout(() => $('#cajaAvisos') && $('#cajaAvisos').remove(), 5000);
     } catch(e){
-      // Los errores del navegador vienen en inglés; se explican en español
-      const m = String(e && e.message || '');
-      const esBrave = !!(navigator.brave);
-      const texto = /configuradas/.test(m) ? m
-        : esBrave ? 'Brave trae apagadas las notificaciones de páginas. Abre brave://settings/privacy, activa «Usar los servicios de Google para mensajes push» y vuelve a intentarlo.'
-        : /denied|NotAllowed/i.test(m + e.name) ? 'El navegador no dio permiso. Revisa los permisos de notificaciones de esta página.'
-        : 'Tu navegador no pudo registrarse para recibir notificaciones. Prueba desde Chrome.';
-      recado('#recadoAvisos', texto);
+      recado('#recadoAvisos', textoErrorPush(e));
       activar.disabled = false; activar.textContent = 'Activar notificaciones';
     }
   });
@@ -1305,6 +1375,7 @@ const TAB_DE = {inicio:'inicio', calificaciones:'calificaciones', asistencia:'as
 const cuentas = {avisos:0, reportes:0, documentos:0};
 const SVG_CHEV = '<svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
 const ICO = {
+  campana:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
   horario:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
   avisos:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
   reportes:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg>',
@@ -1375,6 +1446,7 @@ function abrirMas(){
       ${fila('buzon', ICO.buzon, '#30B0C7', 'Buzón de quejas y sugerencias', 0)}
     </div>
     <div class="lista" style="margin-top:18px">
+      <button class="fila" id="masNotif">${cuadro(ICO.campana, '#FF3B30')}<span class="tx"><b>Notificaciones</b></span>${SVG_CHEV}</button>
       ${fila('datos', ICO.datos, '#8E8E93', 'Mis datos', 0)}
       ${fila('clave', ICO.clave, '#8E8E93', 'Cambiar contraseña', 0)}
     </div>
@@ -1383,6 +1455,7 @@ function abrirMas(){
     </div>`, 'Más secciones');
   h.querySelectorAll('[data-ir]').forEach(b => b.addEventListener('click', () => { cerrarHoja(); irA(b.dataset.ir); }));
   h.querySelector('#masSalir').addEventListener('click', () => { cerrarHoja(); $('#btnSalir').click(); });
+  h.querySelector('#masNotif').addEventListener('click', () => abrirNotificaciones());
 }
 
 const primerMayuscula = t => String(t || '').charAt(0).toUpperCase() + String(t || '').slice(1);
