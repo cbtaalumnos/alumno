@@ -678,20 +678,20 @@ body[data-vista="deseos"] #tituloGrande{display:none}
   transform:rotate(var(--giro,0deg));box-shadow:0 4px 10px rgba(0,0,0,.45);background:#F4F1EA}
 .nota .m{font-size:16.5px;line-height:1.22;word-wrap:break-word}
 .nota .f{font-size:15px;color:#555;margin-top:6px}
-.nota.foto{padding:12px 11px 10px}
-.nota.foto::before{content:"";position:absolute;top:-9px;left:calc(50% - 26px);width:52px;height:18px;background:#7DA7E8;opacity:.85;transform:rotate(3deg)}
-.nota.globo{border-radius:20px 20px 20px 4px;padding:13px 13px 10px}
-.nota.nube{border-radius:30px;padding:16px 14px 12px;text-align:center;margin-top:26px}
-.nota.nube::before,.nota.nube::after{content:"";position:absolute;background:#F4F1EA;border-radius:50%;z-index:-1}
-.nota.nube::before{width:46%;aspect-ratio:1;top:-22px;left:14%}
-.nota.nube::after{width:34%;aspect-ratio:1;top:-14px;right:12%}
+.nota.p-foto{padding:12px 11px 10px}
+.nota.p-foto::before{content:"";position:absolute;top:-9px;left:calc(50% - 26px);width:52px;height:18px;background:#7DA7E8;opacity:.85;transform:rotate(3deg)}
+.nota.p-globo{border-radius:20px 20px 20px 4px;padding:13px 13px 10px}
+.nota.p-nube{border-radius:30px;padding:16px 14px 12px;text-align:center;margin-top:26px}
+.nota.p-nube::before,.nota.p-nube::after{content:"";position:absolute;background:#F4F1EA;border-radius:50%;z-index:-1}
+.nota.p-nube::before{width:46%;aspect-ratio:1;top:-22px;left:14%}
+.nota.p-nube::after{width:34%;aspect-ratio:1;top:-14px;right:12%}
 .nota{isolation:isolate}
-.nota.hoja{padding:10px 11px 8px;background-image:repeating-linear-gradient(#F4F1EA 0 23px,#C9C4B8 23px 24px)}
-.nota.hoja .m,.nota.hoja .f{line-height:24px;margin-top:0}
+.nota.p-hoja{padding:10px 11px 8px;background-image:repeating-linear-gradient(#F4F1EA 0 23px,#C9C4B8 23px 24px)}
+.nota.p-hoja .m,.nota.p-hoja .f{line-height:24px;margin-top:0}
 .nota.mia{outline:3px solid #F5C542;outline-offset:3px}
 .nota .etq{position:absolute;top:-12px;right:-6px;background:#F5C542;color:#1C1D1F;font:700 11px system-ui,sans-serif;padding:3px 8px;border-radius:999px;transform:rotate(4deg)}
 .nota .reac{display:flex;gap:6px;margin-top:8px;font-family:system-ui,sans-serif;flex-wrap:wrap}
-.nota.nube .reac{justify-content:center}
+.nota.p-nube .reac{justify-content:center}
 .nota .reac button{display:inline-flex;align-items:center;gap:4px;border:1px solid #D8D3C7;background:rgba(255,255,255,.6);border-radius:999px;
   padding:3px 8px;font-size:12px;color:#444;cursor:pointer;min-height:28px}
 .nota .reac button[aria-pressed="true"]{background:#FFE3E0;border-color:#FF8A80;color:#B3261E}
@@ -1957,7 +1957,8 @@ function tarjetaDeseos(){
 const giroDeseo = id => ((id * 37) % 9) - 4;
 
 function notaHTML(d, conReacciones = true){
-  const papel = {FOTO:'foto', NUBE:'nube', GLOBO:'globo', HOJA:'hoja'}[d.papel] || 'foto';
+  // Clases con prefijo p-: «globo» y «hoja» ya son el globito rojo y la hoja que sube
+  const papel = {FOTO:'p-foto', NUBE:'p-nube', GLOBO:'p-globo', HOJA:'p-hoja'}[d.papel] || 'p-foto';
   const pulso = (tipo, n, txt, clase) => {
     const mia = (d.mias || []).includes(tipo);
     return `<button class="${clase}" data-reac="${tipo}" data-id="${d.id}" aria-pressed="${mia}" ${d.es_mio ? 'disabled' : ''}
