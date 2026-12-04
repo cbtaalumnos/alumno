@@ -2515,21 +2515,9 @@ async function verAlumnos(){
   const todos = ordenar('alumnos', r.datos)
     .filter(a => !semSel || Number(semDe(a.grupo_id)) === semSel);
 
-  /* ¿Quién ya creó su contraseña del portal? Se cuentan solo los activos.
-     El filtro de acceso se aplica aquí, sobre la lista ya traída. */
+  // El filtro de acceso (contraseña) se aplica sobre la lista ya traída.
+  // El resumen de contraseñas creadas vive en «Uso del portal».
   const activos = todos.filter(a => a.activo !== false);
-  const conClave = activos.filter(a => a.password_hash).length;
-  const pctClave = activos.length ? Math.round(100 * conClave / activos.length) : 0;
-  const porGrupo = new Map();
-  activos.forEach(a => {
-    const k = a.grupo_id ?? 0;
-    if(!porGrupo.has(k)) porGrupo.set(k, {grupo_id:k, total:0, con:0});
-    const g = porGrupo.get(k); g.total++; if(a.password_hash) g.con++;
-  });
-  const gruposAcceso = [...porGrupo.values()].sort((x,y) => {
-    const gx = buscaEn('grupos', x.grupo_id), gy = buscaEn('grupos', y.grupo_id);
-    return gx && gy ? ORDENES.grupos(gx, gy) : (gx ? -1 : 1);
-  });
   const filas = todos.filter(a => filtroAlumnos.acceso === 'con' ? a.password_hash
                                  : filtroAlumnos.acceso === 'sin' ? !a.password_hash : true);
   const colorPct = p => p >= 80 ? 'var(--verde)' : p >= 50 ? 'var(--ambar)' : 'var(--rojo)';
@@ -2640,40 +2628,6 @@ async function verAlumnos(){
       </div>
     </div>` : ''}
 
-    ${activos.length ? `
-    <div class="tarjeta" style="margin-bottom:18px">
-      <h3>Contraseñas creadas
-        <span style="font-weight:400;color:var(--texto-suave)">· ${ambito}${
-          filtroAlumnos.busqueda ? ' · búsqueda «' + escapar(filtroAlumnos.busqueda) + '»' : ''}</span></h3>
-      <div class="cuerpo">
-        <div style="display:flex;flex-wrap:wrap;gap:22px;align-items:center">
-          <div style="min-width:190px">
-            <div style="font-size:34px;font-weight:800;line-height:1;color:${colorPct(pctClave)}">${pctClave}%</div>
-            <div style="font-size:13px;color:var(--texto-suave);margin-top:6px">
-              <b style="color:var(--texto)">${conClave}</b> de ${activos.length} alumnos ya tienen contraseña<br>
-              <b style="color:var(--texto)">${activos.length - conClave}</b> todavía entran con su CURP</div>
-            <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
-              <button class="boton tenue chico filtroAcceso" data-a="con">Ver quiénes sí</button>
-              <button class="boton tenue chico filtroAcceso" data-a="sin">Ver quiénes no</button>
-            </div>
-          </div>
-          ${!filtroAlumnos.grupo_id && gruposAcceso.length > 1 ? `
-          <div style="flex:1;min-width:300px;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px 22px">
-            ${gruposAcceso.map(g => {
-              const p = g.total ? Math.round(100 * g.con / g.total) : 0;
-              return `<button class="grupoAcceso" data-g="${g.grupo_id}" title="Ver este grupo"
-                style="all:unset;cursor:pointer;display:grid;grid-template-columns:86px 1fr 62px;gap:10px;align-items:center;padding:4px 0">
-                <span style="font-size:13px;font-weight:600">${escapar(g.grupo_id ? etiquetaRef('grupos', g.grupo_id) : 'Sin grupo')}</span>
-                <span style="background:#EDF2EB;border-radius:4px;height:8px;overflow:hidden">
-                  <span style="display:block;width:${p}%;height:100%;background:${colorPct(p)}"></span></span>
-                <span style="font-size:12.5px;text-align:right;color:var(--texto-suave);font-variant-numeric:tabular-nums">${g.con}/${g.total}</span>
-              </button>`;
-            }).join('')}
-          </div>` : ''}
-        </div>
-      </div>
-    </div>` : ''}
-
     <div class="tarjeta">
       <h3>${filtroAlumnos.acceso === 'con' ? 'Alumnos que ya crearon contraseña'
           : filtroAlumnos.acceso === 'sin' ? 'Alumnos que todavía usan su CURP' : 'Alumnos'}${
@@ -2763,12 +2717,6 @@ async function verAlumnos(){
       {nombre:'Resumen por edad', columnas:['edad','hombres','mujeres','otro','total'],
        titulos:['Edad','Hombres','Mujeres','Otro / sin dato','Total'], filas: resumen}]);
   });
-  $$('#vista .filtroAcceso').forEach(b => b.addEventListener('click', () => {
-    $('#fAcceso').value = b.dataset.a; $('#btnBuscar').click();
-  }));
-  $$('#vista .grupoAcceso').forEach(b => b.addEventListener('click', () => {
-    $('#fGrupo').value = b.dataset.g === '0' ? '' : b.dataset.g; $('#btnBuscar').click();
-  }));
   $('#fBusca').addEventListener('keydown', e => { if(e.key==='Enter') $('#btnBuscar').click(); });
   $('#fGrupo').addEventListener('change', () => $('#btnBuscar').click());
   $('#btnNuevoAlumno').addEventListener('click', () => formAlumno(null));
@@ -5306,6 +5254,7 @@ async function verUso(){
   const pct = n => nAct ? Math.round(100 * n / nAct) : 0;
   const visitas = filasDia.reduce((s, d) => s + (d.visitas || 0), 0);
   const colorPct = p => p >= 60 ? 'var(--verde)' : p >= 30 ? 'var(--ambar)' : 'var(--rojo)';
+  const colorClave = p => p >= 80 ? 'var(--verde)' : p >= 50 ? 'var(--ambar)' : 'var(--rojo)';   // mismos colores que tenía en Alumnos
 
   // Alumnos distintos por día
   const nDias = Math.round((new Date(hoy.iso + 'T12:00:00') - new Date(desde + 'T12:00:00')) / 86400000) + 1;
@@ -5329,10 +5278,17 @@ async function verUso(){
   const seccOrden = [...secc.entries()].sort((a, b) => b[1] - a[1]);
   const maxSecc = Math.max(1, ...seccOrden.map(s => s[1]));
 
+  // Contraseñas creadas (quién ya dejó de entrar con su CURP)
+  const conClave = perfil.filter(p => p.a.password_hash);
+  const sinClave = perfil.filter(p => !p.a.password_hash);
+  grupos.forEach(x => { x.con = perfil.filter(p => p.grupo === x.grupo && p.a.password_hash).length; });
+
   const listas = {
     no_periodo: {t:'No han entrado en este periodo', f: perfil.filter(p => !p.diasPeriodo)},
     nunca:      {t:'Nunca han entrado', f: nunca},
     si_periodo: {t:'Sí entraron en este periodo', f: entraron},
+    con_clave:  {t:'Ya crearon su contraseña', f: conClave},
+    sin_clave:  {t:'Todavía entran con su CURP', f: sinClave},
     todos:      {t:'Todos', f: perfil}};
   const lista = listas[filtroUso.lista] || listas.no_periodo;
   const etiquetaPeriodo = {hoy:'hoy', '7':'los últimos 7 días', '30':'los últimos 30 días', semestre:'este semestre'}[filtroUso.periodo];
@@ -5389,6 +5345,36 @@ async function verUso(){
       </div>
     </div>
 
+    ${nAct ? `
+    <div class="tarjeta" style="margin-bottom:18px">
+      <h3>Contraseñas creadas <span style="font-weight:400;color:var(--texto-suave)">· ${escapar(ambito)}</span></h3>
+      <div class="cuerpo">
+        <div style="display:flex;flex-wrap:wrap;gap:22px;align-items:center">
+          <div style="min-width:190px">
+            <div style="font-size:34px;font-weight:800;line-height:1;color:${colorClave(pct(conClave.length))}">${pct(conClave.length)}%</div>
+            <div style="font-size:13px;color:var(--texto-suave);margin-top:6px">
+              <b style="color:var(--texto)">${conClave.length}</b> de ${nAct} alumnos ya tienen contraseña<br>
+              <b style="color:var(--texto)">${sinClave.length}</b> todavía entran con su CURP</div>
+            <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+              <button class="boton tenue chico usoClave" data-l="con_clave">Ver quiénes sí</button>
+              <button class="boton tenue chico usoClave" data-l="sin_clave">Ver quiénes no</button>
+            </div>
+          </div>
+          ${!filtroUso.grupo_id && grupos.length > 1 ? `
+          <div style="flex:1;min-width:300px;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px 22px">
+            ${grupos.map(x => { const p = x.total ? Math.round(100 * x.con / x.total) : 0;
+              return `<button class="usoGrupo" data-g="${x.g ? x.g.id : ''}" title="Ver este grupo"
+                style="all:unset;cursor:pointer;display:grid;grid-template-columns:86px 1fr 62px;gap:10px;align-items:center;padding:4px 0">
+                <span style="font-size:13px;font-weight:600">${escapar(x.grupo)}</span>
+                <span style="background:#EDF2EB;border-radius:4px;height:8px;overflow:hidden">
+                  <span style="display:block;width:${p}%;height:100%;background:${colorClave(p)}"></span></span>
+                <span style="font-size:12.5px;text-align:right;color:var(--texto-suave);font-variant-numeric:tabular-nums">${x.con}/${x.total}</span>
+              </button>`; }).join('')}
+          </div>` : ''}
+        </div>
+      </div>
+    </div>` : ''}
+
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:18px;margin-bottom:18px">
       <div class="tarjeta">
         <h3>Por grupo <span style="font-weight:400;color:var(--texto-suave)">· entraron en ${etiquetaPeriodo}</span></h3>
@@ -5440,6 +5426,10 @@ async function verUso(){
   $('#uSemestre').addEventListener('change', e => { filtroUso.semestre = e.target.value; filtroUso.grupo_id = ''; recargar(); });
   $('#uGrupo').addEventListener('change', e => { filtroUso.grupo_id = e.target.value; recargar(); });
   $('#uLista').addEventListener('change', e => { filtroUso.lista = e.target.value; recargar(); });
+  $$('#vista .usoClave').forEach(b => b.addEventListener('click', () => {
+    filtroUso.lista = b.dataset.l; recargar();
+    setTimeout(() => $('#uLista')?.closest('.tarjeta')?.scrollIntoView({behavior:'smooth', block:'start'}), 400);
+  }));
   $$('#vista .usoGrupo').forEach(b => b.addEventListener('click', () => {
     if(!b.dataset.g) return; filtroUso.grupo_id = b.dataset.g; recargar();
   }));
