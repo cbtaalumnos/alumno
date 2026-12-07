@@ -1770,7 +1770,8 @@ const ASIS_AV = {A:['#E8F5EC','#1B6B36','Asistió'], R:['#FFF4D6','#8A5A00','Ret
 const fmtPts = v => v === null || v === undefined ? '—' : (Math.round(v * 10) / 10).toString();
 
 // El parcial que se muestra primero: el último que ya tiene algo calificado
-const parcialActual = m => [...m.parciales].reverse().find(p => p.final !== null) || m.parciales[0];
+const sinEvaluar = p => p.final === null || p.final === undefined || p.nivel === 'NO EVALUADO';
+const parcialActual = m => [...m.parciales].reverse().find(p => !sinEvaluar(p)) || m.parciales[0];
 
 function seccionAvance(){
   if(!avanceDatos.length) return '';
@@ -1779,9 +1780,9 @@ function seccionAvance(){
       const p = parcialActual(m);
       return `<button class="fila" data-av="${i}">
         <span class="tx"><b>${escapar(m.materia)}</b><small>${escapar(m.docente)} · Parcial ${p.parcial}${p.nivel ? ' · ' + p.nivel.charAt(0) + p.nivel.slice(1).toLowerCase() : ''}</small></span>
-        <span class="pastilla ${clasePastilla(p.final)}">${p.final ?? '—'}</span>${SVG_CHEV}</button>`;
+        <span class="pastilla ${sinEvaluar(p) ? 'espera' : clasePastilla(p.final)}">${sinEvaluar(p) ? '—' : p.final}</span>${SVG_CHEV}</button>`;
     }).join('')}</div>
-    <p class="pie-nota">Es lo que lleva cada profesor en su registro durante el parcial. La calificación oficial es la que se captura en la SEP.</p>`;
+    <p class="pie-nota">Es lo que lleva cada profesor en su registro durante el parcial (sobre 100 puntos). La calificación oficial es la que se captura en la SEP.</p>`;
 }
 function activarAvance(){
   $$('#vista [data-av]').forEach(b => b.addEventListener('click', () => detalleAvance(avanceDatos[Number(b.dataset.av)])));
@@ -1789,10 +1790,12 @@ function activarAvance(){
 
 function detalleAvance(m, parcial){
   const p = m.parciales.find(x => x.parcial === parcial) || parcialActual(m);
-  const pct = p.porcentaje ?? 0;
+  const pct = Math.min(100, Math.max(0, p.porcentaje ?? 0));
+  const sinEv = sinEvaluar(p);
   const [nf, nt] = NIVEL_COLOR[p.nivel] || ['var(--relleno)', 'var(--texto-suave)'];
   const pond = p.ponderaciones || {};
-  const califs = (p.actividades || []).filter(a => a.v !== null);
+  // Las que ya se calificaron en el grupo (si el alumno la tiene vacía, la hoja la cuenta como 0)
+  const califs = (p.actividades || []).filter(a => a.evaluada || a.v !== null);
   const asis = (p.asistencia || []).filter(a => a.e);
   const fueron = asis.filter(a => a.e !== 'F').length;
   const fecha = f => { const [a, me, d] = f.split('-').map(Number); return `${d} ${['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][me - 1]}`; };
@@ -1805,14 +1808,14 @@ function detalleAvance(m, parcial){
     ${m.parciales.length > 1 ? `<div class="segmentado" role="tablist" aria-label="Parcial">${m.parciales.map(x =>
       `<button role="tab" data-p="${x.parcial}" aria-selected="${x.parcial === p.parcial}">Parcial ${x.parcial}</button>`).join('')}</div>` : ''}
     <div class="tarjeta" style="padding:16px;display:flex;align-items:center;gap:16px">
-      <div style="width:84px;height:84px;border-radius:50%;flex:none;display:grid;place-items:center;background:conic-gradient(${p.final >= 6 ? 'var(--ok-tinta)' : 'var(--mal-tinta)'} 0 ${pct}%, var(--relleno) ${pct}% 100%)">
-        <div style="width:68px;height:68px;border-radius:50%;background:var(--capa);display:grid;place-items:center"><b style="font-size:30px">${p.final ?? '—'}</b></div></div>
+      <div style="width:84px;height:84px;border-radius:50%;flex:none;display:grid;place-items:center;background:conic-gradient(${!sinEv && p.final >= 6 ? 'var(--ok-tinta)' : 'var(--mal-tinta)'} 0 ${pct}%, var(--relleno) ${pct}% 100%)">
+        <div style="width:68px;height:68px;border-radius:50%;background:var(--capa);display:grid;place-items:center"><b style="font-size:30px">${sinEv ? '—' : p.final}</b></div></div>
       <div style="min-width:0">
-        <div style="font-size:13px;color:var(--texto-suave)">Calificación en curso</div>
-        <div style="font-size:19px;font-weight:700;margin-top:2px">${p.posible ? `${fmtPts(p.total)} de ${p.posible} puntos` : 'Sin calificaciones todavía'}</div>
-        ${p.nivel ? `<span style="display:inline-block;margin-top:6px;background:${nf};color:${nt};font-size:12.5px;font-weight:700;padding:3px 10px;border-radius:999px">${p.nivel}</span>` : ''}
+        <div style="font-size:13px;color:var(--texto-suave)">Calificación del parcial</div>
+        <div style="font-size:19px;font-weight:700;margin-top:2px">${sinEv ? 'Sin calificaciones todavía' : `${fmtPts(p.total)} de ${p.posible} puntos`}</div>
+        ${p.nivel && !sinEv ? `<span style="display:inline-block;margin-top:6px;background:${nf};color:${nt};font-size:12.5px;font-weight:700;padding:3px 10px;border-radius:999px">${p.nivel}</span>` : ''}
       </div></div>
-    <p class="nota-campo" style="margin-top:-4px">No oficial. Solo cuenta lo que tu profesor ya calificó; la calificación oficial es la que se captura en la SEP.</p>
+    <p class="nota-campo" style="margin-top:-4px">No oficial. Es lo que lleva tu profesor en su registro, sobre 100 puntos: lo que todavía no se aplica cuenta como 0 hasta que se califique. La calificación oficial es la que se captura en la SEP.</p>
 
     <div class="etiqueta-seccion">Cómo vas</div>
     <div class="lista">
@@ -1824,7 +1827,8 @@ function detalleAvance(m, parcial){
 
     ${(p.actividades || []).length ? `<div class="etiqueta-seccion">Actividades</div>
     <div class="lista">${p.actividades.map(a => `<div class="fila" style="cursor:default"><span class="tx"><b style="font-weight:500">${escapar(a.n)}</b></span>${
-      a.v === null ? `<span style="font-size:12px;color:var(--texto-suave);background:var(--relleno);padding:3px 9px;border-radius:999px">Sin calificar</span>`
+      a.v === null && a.evaluada ? `<span style="font-size:12px;font-weight:700;color:var(--mal-tinta);background:var(--mal-fondo);padding:3px 9px;border-radius:999px">Sin calificación · cuenta 0</span>`
+      : a.v === null ? `<span style="font-size:12px;color:var(--texto-suave);background:var(--relleno);padding:3px 9px;border-radius:999px">Sin calificar</span>`
       : a.v === 0 ? `<span style="font-size:12px;font-weight:700;color:var(--mal-tinta);background:var(--mal-fondo);padding:3px 9px;border-radius:999px">No entregada · 0</span>`
       : `<b style="font-variant-numeric:tabular-nums">${fmtPts(a.v)}<span style="color:var(--texto-suave);font-weight:400">/10</span></b>`}</div>`).join('')}</div>` : ''}
 
