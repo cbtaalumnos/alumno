@@ -1680,7 +1680,11 @@ function clasePastilla(v){
 }
 
 async function verCalificaciones(){
-  const r = await traer('calificaciones', true);
+  const [r, av] = await Promise.all([
+    traer('calificaciones', true),
+    llamar('portal-alumno', {accion:'avance', token:sesion.token}).catch(() => ({ok:false}))]);
+  if(document.body.dataset.vista !== 'calificaciones') return;
+  avanceDatos = av && av.ok ? (av.materias || []) : [];
   const c = r.calificaciones || [];
 
   if(r.en_captura || !c.length){
@@ -1689,7 +1693,8 @@ async function verCalificaciones(){
       <p style="font-size:17px;font-weight:600;color:var(--texto);margin-top:12px">${r.en_captura ? 'Calificaciones en captura' : 'Todavía no hay calificaciones'}</p>
       <p style="max-width:46ch;margin:6px auto 0">${escapar(r.en_captura ? r.mensaje : 'Aún no hay calificaciones capturadas para este periodo.')}</p>
       ${r.en_captura ? '<p style="font-size:13px;margin-top:12px">Mientras tanto puedes consultar tu horario, asistencia, documentos, reportes y avisos.</p>' : ''}
-    </div></div>`;
+    </div></div>${seccionAvance()}`;
+    activarAvance();
     return;
   }
 
@@ -1739,12 +1744,105 @@ function pintarCalificaciones(c){
     </div>
     <p class="pie-nota">Toca una materia para ver todos sus parciales. Los módulos valen el promedio de sus submódulos,
       y las materias acreditadas con letra (AC) no entran al promedio.</p>
+    ${seccionAvance()}
    </div>`;
+  activarAvance();
 
   $$('#vista .segmentado button').forEach(b => b.addEventListener('click', () => {
     califCampo = b.dataset.campo; pintarCalificaciones(c);
   }));
-  $$('#vista .lista .fila').forEach(b => b.addEventListener('click', () => detalleMateria(filas[Number(b.dataset.i)], conModulo.has(filas[Number(b.dataset.i)].id))));
+  $$('#vista .lista .fila[data-i]').forEach(b => b.addEventListener('click', () => detalleMateria(filas[Number(b.dataset.i)], conModulo.has(filas[Number(b.dataset.i)].id))));
+}
+
+
+/* ==========================================================================
+   AVANCE DEL PARCIAL (no oficial)
+   Lo que llevan los docentes en sus hojas de calificaciones (Excel/Google
+   en su Drive). Actividades, portafolio, exámenes y la asistencia de su
+   clase (registro QR). La calificación en curso solo cuenta lo que ya se
+   calificó.
+   ========================================================================== */
+let avanceDatos = [];
+const NIVEL_COLOR = {CONSOLIDA:['var(--ok-fondo)','var(--ok-tinta)'], INTEGRA:['var(--ok-fondo)','var(--ok-tinta)'],
+  RESUELVE:['var(--ojo-fondo)','var(--ojo-tinta)'], DESARROLLA:['var(--ojo-fondo)','var(--ojo-tinta)'], INICIA:['var(--mal-fondo)','var(--mal-tinta)']};
+const ASIS_AV = {A:['#E8F5EC','#1B6B36','Asistió'], R:['#FFF4D6','#8A5A00','Retardo'], F:['#FDECEA','#B3261E','Falta'],
+  J:['#E8F0FE','#1A56B0','Justificada'], P:['#F0E8FD','#5B2BA6','Pase de salida']};
+const fmtPts = v => v === null || v === undefined ? '—' : (Math.round(v * 10) / 10).toString();
+
+// El parcial que se muestra primero: el último que ya tiene algo calificado
+const parcialActual = m => [...m.parciales].reverse().find(p => p.final !== null) || m.parciales[0];
+
+function seccionAvance(){
+  if(!avanceDatos.length) return '';
+  return `<div class="etiqueta-seccion">Avance del parcial · no oficial</div>
+    <div class="lista">${avanceDatos.map((m, i) => {
+      const p = parcialActual(m);
+      return `<button class="fila" data-av="${i}">
+        <span class="tx"><b>${escapar(m.materia)}</b><small>${escapar(m.docente)} · Parcial ${p.parcial}${p.nivel ? ' · ' + p.nivel.charAt(0) + p.nivel.slice(1).toLowerCase() : ''}</small></span>
+        <span class="pastilla ${clasePastilla(p.final)}">${p.final ?? '—'}</span>${SVG_CHEV}</button>`;
+    }).join('')}</div>
+    <p class="pie-nota">Es lo que lleva cada profesor en su registro durante el parcial. La calificación oficial es la que se captura en la SEP.</p>`;
+}
+function activarAvance(){
+  $$('#vista [data-av]').forEach(b => b.addEventListener('click', () => detalleAvance(avanceDatos[Number(b.dataset.av)])));
+}
+
+function detalleAvance(m, parcial){
+  const p = m.parciales.find(x => x.parcial === parcial) || parcialActual(m);
+  const pct = p.porcentaje ?? 0;
+  const [nf, nt] = NIVEL_COLOR[p.nivel] || ['var(--relleno)', 'var(--texto-suave)'];
+  const pond = p.ponderaciones || {};
+  const califs = (p.actividades || []).filter(a => a.v !== null);
+  const asis = (p.asistencia || []).filter(a => a.e);
+  const fueron = asis.filter(a => a.e !== 'F').length;
+  const fecha = f => { const [a, me, d] = f.split('-').map(Number); return `${d} ${['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][me - 1]}`; };
+  const actualizado = m.actualizado ? new Date(m.actualizado).toLocaleString('es-MX', {timeZone:'America/Cancun', day:'numeric', month:'short', hour:'numeric', minute:'2-digit'}) : null;
+  const filaPts = (n, v, max, color) => `<div class="fila" style="cursor:default"><span class="tx"><b style="font-weight:500">${escapar(n)}</b></span>
+      <b style="font-variant-numeric:tabular-nums${color ? ';color:' + color : ''}">${v}${max ? ` <span style="color:var(--texto-suave);font-weight:400">/ ${max}</span>` : ''}</b></div>`;
+
+  abrirHoja(`
+    <div class="cab"><div style="flex:1"><h3>${escapar(m.materia)}</h3><p>${escapar(m.docente)}</p></div><button class="listo" data-cerrar>Listo</button></div>
+    ${m.parciales.length > 1 ? `<div class="segmentado" role="tablist" aria-label="Parcial">${m.parciales.map(x =>
+      `<button role="tab" data-p="${x.parcial}" aria-selected="${x.parcial === p.parcial}">Parcial ${x.parcial}</button>`).join('')}</div>` : ''}
+    <div class="tarjeta" style="padding:16px;display:flex;align-items:center;gap:16px">
+      <div style="width:84px;height:84px;border-radius:50%;flex:none;display:grid;place-items:center;background:conic-gradient(${p.final >= 6 ? 'var(--ok-tinta)' : 'var(--mal-tinta)'} 0 ${pct}%, var(--relleno) ${pct}% 100%)">
+        <div style="width:68px;height:68px;border-radius:50%;background:var(--capa);display:grid;place-items:center"><b style="font-size:30px">${p.final ?? '—'}</b></div></div>
+      <div style="min-width:0">
+        <div style="font-size:13px;color:var(--texto-suave)">Calificación en curso</div>
+        <div style="font-size:19px;font-weight:700;margin-top:2px">${p.posible ? `${fmtPts(p.total)} de ${p.posible} puntos` : 'Sin calificaciones todavía'}</div>
+        ${p.nivel ? `<span style="display:inline-block;margin-top:6px;background:${nf};color:${nt};font-size:12.5px;font-weight:700;padding:3px 10px;border-radius:999px">${p.nivel}</span>` : ''}
+      </div></div>
+    <p class="nota-campo" style="margin-top:-4px">No oficial. Solo cuenta lo que tu profesor ya calificó; la calificación oficial es la que se captura en la SEP.</p>
+
+    <div class="etiqueta-seccion">Cómo vas</div>
+    <div class="lista">
+      ${pond.Actividades ? filaPts(`Actividades · ${califs.length} calificada${califs.length === 1 ? '' : 's'}`, fmtPts(p.pts_actividades), pond.Actividades) : ''}
+      ${(p.componentes || []).map(x => filaPts(x.n, x.v === null ? 'Sin calificar' : fmtPts(x.v), x.v === null ? null : x.max)).join('')}
+      ${p.extras ? filaPts('Puntos extras', '+' + fmtPts(p.extras), null, 'var(--ok-tinta)') : ''}
+      ${p.negativos ? filaPts('Puntos negativos', '−' + fmtPts(p.negativos), null, 'var(--mal-tinta)') : ''}
+    </div>
+
+    ${(p.actividades || []).length ? `<div class="etiqueta-seccion">Actividades</div>
+    <div class="lista">${p.actividades.map(a => `<div class="fila" style="cursor:default"><span class="tx"><b style="font-weight:500">${escapar(a.n)}</b></span>${
+      a.v === null ? `<span style="font-size:12px;color:var(--texto-suave);background:var(--relleno);padding:3px 9px;border-radius:999px">Sin calificar</span>`
+      : a.v === 0 ? `<span style="font-size:12px;font-weight:700;color:var(--mal-tinta);background:var(--mal-fondo);padding:3px 9px;border-radius:999px">No entregada · 0</span>`
+      : `<b style="font-variant-numeric:tabular-nums">${fmtPts(a.v)}<span style="color:var(--texto-suave);font-weight:400">/10</span></b>`}</div>`).join('')}</div>` : ''}
+
+    ${asis.length ? `<div class="etiqueta-seccion">Asistencia a esta clase · ${fueron} de ${asis.length}</div>
+    <div class="tarjeta" style="padding:12px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:6px">${asis.map(a => {
+        const [bg, fg, t] = ASIS_AV[a.e];
+        return `<div style="display:flex;flex-direction:column;align-items:center;gap:3px;background:var(--relleno);border-radius:10px;padding:7px 2px" title="${t}">
+          <span style="font-size:11.5px;color:var(--texto-suave)">${fecha(a.f)}</span>
+          <span style="width:30px;height:30px;border-radius:50%;background:${bg};color:${fg};display:grid;place-items:center;font-weight:700;font-size:14px">${a.e}</span></div>`; }).join('')}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--texto-suave);margin-top:10px">${Object.entries(ASIS_AV).map(([k, [bg, fg, t]]) =>
+        `<span style="display:inline-flex;align-items:center;gap:4px"><span style="width:16px;height:16px;border-radius:50%;background:${bg};color:${fg};display:grid;place-items:center;font-weight:700;font-size:10px">${k}</span>${t}</span>`).join('')}</div>
+    </div>
+    <p class="nota-campo">Viene del registro QR de la entrada, en los días de clase que marcó tu profesor. No cuenta en la calificación.</p>` : ''}
+
+    <p class="nota-campo" style="margin-top:14px">${[pond.Actividades ? `Actividades ${pond.Actividades} %` : '', ...['Portafolio','Examen 1','Examen 2','Producto 1','Producto 2'].filter(k => pond[k]).map(k => `${k} ${pond[k]} %`)].filter(Boolean).join(' · ')}${actualizado ? `<br>Actualizado: ${escapar(actualizado)}` : ''}</p>
+  `, m.materia);
+  $$('.hoja [data-p]').forEach(b => b.addEventListener('click', () => { cerrarHoja(); detalleAvance(m, Number(b.dataset.p)); }));
 }
 
 function detalleMateria(x, esSub){

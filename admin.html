@@ -447,6 +447,7 @@ table.datos input.celda{border-radius:6px}
       <button data-vista="asignaciones"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span> Materias por grupo</button>
       <button data-vista="modulos"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/><path d="M11 7h4a2 2 0 0 1 2 2v4"/></svg></span> Módulos</button>
       <button data-vista="horarios"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span> Horarios</button>
+      <button data-vista="vinculados"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></span> Docentes vinculados</button>
 
       <div class="menu-grupo">Catálogos</div>
       <button data-vista="grupos"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M4 10h16M10 5v14"/></svg></span> Grupos</button>
@@ -911,7 +912,7 @@ const TITULOS = {
   tablero:'Tablero', alumnos:'Alumnos', uso:'Uso del portal', documentos:'Documentos',
   reportes:'Reportes', asignaciones:'Materias por grupo',
   horarios:'Horarios', grupos:'Grupos', materias:'Materias', docentes:'Docentes', modulos:'Módulos y submódulos',
-  carreras:'Carreras', periodos:'Periodos', avisos:'Avisos', buzon:'Buzón de quejas y sugerencias', deseos:'Deseos 2027', usuarios:'Usuarios del panel', notificaciones:'Notificaciones al alumno', apariencia:'Apariencia del portal',
+  carreras:'Carreras', periodos:'Periodos', avisos:'Avisos', buzon:'Buzón de quejas y sugerencias', deseos:'Deseos 2027', vinculados:'Docentes vinculados', usuarios:'Usuarios del panel', notificaciones:'Notificaciones al alumno', apariencia:'Apariencia del portal',
   importar:'Importar Excel', asistencia:'Asistencia', respaldo:'Respaldo de datos',
   cierre:'Cierre de ciclo', clave:'Mi contraseña'
 };
@@ -963,6 +964,7 @@ async function irA(vista){
     else if(vista==='notificaciones') await verNotificaciones();
     else if(vista==='buzon')          await verBuzon();
     else if(vista==='deseos')         await verDeseosAdmin();
+    else if(vista==='vinculados')     await verVinculados();
     else if(vista==='usuarios')       await verUsuarios();
     else if(vista==='apariencia')     await verApariencia();
     else if(vista==='clave')          verClave();
@@ -5491,6 +5493,110 @@ const TIPO_BUZON = {QUEJA:['Queja','cae'], SUGERENCIA:['Sugerencia','info'], FEL
    ========================================================================== */
 let filtroDeseos = {estado:'publicados', grupo:'', busca:''};
 const PAPEL_DESEO = {FOTO:'Foto', NUBE:'Nube', GLOBO:'Globo', HOJA:'Hoja'};
+
+
+/* ==========================================================================
+   DOCENTES VINCULADOS
+   Hojas de calificaciones de los docentes (Excel o Google en su Drive).
+   El portal las lee y el alumno ve su «Avance del parcial» (no oficial).
+   El docente comparte su archivo como LECTOR con la cuenta del portal.
+   ========================================================================== */
+async function verVinculados(){
+  const r = await api('hojas_listar');
+  if(!r.ok) throw new Error(r.error);
+  if(vistaActual !== 'vinculados') return;
+  const hojas = r.hojas || [];
+  const cuenta = r.cuenta_servicio;
+  const cuando = t => t ? new Date(t).toLocaleString('es-MX', {timeZone:'America/Cancun', day:'numeric', month:'short', hour:'numeric', minute:'2-digit'}) : '—';
+
+  $('#vista').innerHTML = `
+    <div class="tarjeta" style="margin-bottom:18px">
+      <h3>Cómo se vincula una hoja</h3>
+      <div class="cuerpo" style="font-size:13.5px;line-height:1.55;max-width:90ch">
+        <ol style="margin:0;padding-left:20px">
+          <li>El docente usa la plantilla (una pestaña por parcial y la columna <b>Matrícula</b>) y guarda el archivo en su Google Drive.</li>
+          <li>En Drive: <b>Compartir</b> › agrega este correo como <b>Lector</b> (sin notificar):
+            <span style="display:inline-flex;align-items:center;gap:6px;background:var(--relleno,#F2F2F7);border-radius:8px;padding:3px 8px;font-family:ui-monospace,monospace;font-size:12.5px">${escapar(cuenta)}
+              <button class="boton tenue chico" id="vCopiar" style="padding:2px 8px">Copiar</button></span></li>
+          <li>Copia el vínculo del archivo (<b>Compartir › Copiar vínculo</b>) y agrégalo aquí con <b>Vincular hoja</b>.</li>
+        </ol>
+        <p style="margin:8px 0 0;color:var(--texto-suave)">El portal revisa cada hoja como máximo cada 10 minutos, cuando un alumno abre sus calificaciones, y solo la vuelve a leer si cambió.
+          Los archivos de Excel se actualizan cuando Drive los sincroniza (al tener internet).</p>
+      </div>
+    </div>
+    <div class="tarjeta">
+      <h3>Hojas vinculadas (${hojas.length})
+        <span class="der">${esVisor ? '' : `${hojas.length ? '<button class="boton tenue chico" id="vLeerTodas">Leer todas ahora</button> ' : ''}<button class="boton chico" id="vNueva">Vincular hoja</button>`}</span></h3>
+      ${hojas.length ? `<div class="tabla-marco"><table class="datos">
+        <thead><tr><th>Docente</th><th>Materia</th><th>Grupo</th><th>Archivo</th><th>Última lectura</th><th>Alumnos</th><th>Estado</th><th></th></tr></thead>
+        <tbody>${hojas.map(h => {
+          const res = h.resumen || {};
+          const avisos = (h.avisos || []).filter(Boolean);
+          const parc = (res.parciales || []).map(p => `P${p.parcial}: ${p.con_calificacion}`).join(' · ');
+          return `<tr>
+            <td><b>${escapar(h.docente)}</b></td>
+            <td>${escapar(h.materia || res.materia_hoja || '—')}</td>
+            <td>${escapar(nombreGrupo(h.grupos))}</td>
+            <td style="max-width:220px;word-break:break-word"><a href="https://drive.google.com/file/d/${encodeURIComponent(h.drive_id)}/view" target="_blank" rel="noopener">${escapar(h.archivo || 'Abrir en Drive')}</a></td>
+            <td>${escapar(cuando(h.leida_en))}<div style="font-size:12px;color:var(--texto-suave)">revisada ${escapar(cuando(h.revisada_en))}</div></td>
+            <td>${res.alumnos ?? '—'}${parc ? `<div style="font-size:12px;color:var(--texto-suave)">con calificación: ${escapar(parc)}</div>` : ''}</td>
+            <td style="max-width:280px">${h.error ? `<span class="sello cae">Error</span><div style="font-size:12.5px;color:var(--rojo);margin-top:4px">${escapar(h.error)}</div>`
+              : h.leida_en ? `<span class="sello ${h.visible ? 'va' : 'espera'}">${h.visible ? 'Visible para alumnos' : 'Oculta a alumnos'}</span>` : '<span class="sello espera">Sin leer</span>'}
+              ${avisos.length ? `<div style="font-size:12px;color:var(--texto-suave);margin-top:4px">${avisos.map(escapar).join('<br>')}</div>` : ''}</td>
+            <td style="white-space:nowrap">${esVisor ? '' : `<button class="boton tenue chico vLeer" data-id="${h.id}">Leer ahora</button>
+              <button class="boton tenue chico vEditar" data-id="${h.id}">Editar</button>`}</td></tr>`; }).join('')}</tbody></table></div>`
+      : `<div class="vacio"><div class="g">🔗</div><p>Todavía no hay hojas vinculadas.</p></div>`}
+    </div>
+    <p style="font-size:12.5px;color:var(--texto-suave);margin-top:14px;max-width:90ch">El alumno lo ve en Calificaciones › «Avance del parcial · no oficial».
+      La calificación en curso solo cuenta lo que el docente ya calificó; la asistencia de la clase viene del registro QR.</p>`;
+
+  $('#vCopiar')?.addEventListener('click', () => { navigator.clipboard?.writeText(cuenta); $('#vCopiar').textContent = 'Copiado ✓'; });
+  $('#vNueva')?.addEventListener('click', () => formHoja(null));
+  $$('#vista .vEditar').forEach(b => b.addEventListener('click', () => formHoja(hojas.find(h => h.id === Number(b.dataset.id)))));
+  const leer = async (b, id) => {
+    b.disabled = true; const t = b.textContent; b.textContent = 'Leyendo…';
+    const x = await api('hoja_leer', id ? {id} : {});
+    b.disabled = false; b.textContent = t;
+    if(!x.ok) alert(x.error || 'No se pudo leer.');
+    irA('vinculados');
+  };
+  $$('#vista .vLeer').forEach(b => b.addEventListener('click', () => leer(b, Number(b.dataset.id))));
+  $('#vLeerTodas')?.addEventListener('click', e => leer(e.currentTarget, null));
+}
+
+function formHoja(h){
+  abrirVentana(h ? 'Editar hoja vinculada' : 'Vincular hoja de calificaciones', `
+    <div class="campo"><label for="hDocente">Docente</label>
+      <input id="hDocente" list="hDocentes" value="${escapar(h?.docente || '')}" placeholder="Nombre del docente">
+      <datalist id="hDocentes">${(lookups.docentes || []).map(d => `<option value="${escapar(d.nombre_completo)}">`).join('')}</datalist></div>
+    <div class="campo"><label for="hGrupo">Grupo</label>
+      <select id="hGrupo"><option value="">— elige —</option>${(lookups.grupos || []).map(g =>
+        `<option value="${g.id}"${h?.grupo_id === g.id ? ' selected' : ''}>${escapar(nombreGrupo(g))}</option>`).join('')}</select></div>
+    <div class="campo"><label for="hMateria">Materia</label>
+      <input id="hMateria" value="${escapar(h?.materia || '')}" placeholder="Si lo dejas vacío, se toma de la hoja (fila 3)"></div>
+    <div class="campo"><label for="hEnlace">${h ? 'Cambiar archivo (opcional)' : 'Vínculo del archivo de Drive'}</label>
+      <input id="hEnlace" placeholder="https://docs.google.com/… o https://drive.google.com/file/d/…">
+      <p class="pista">Primero compártelo como Lector con la cuenta del portal.</p></div>
+    <label style="display:flex;gap:8px;align-items:center;font-size:14px;margin-top:6px">
+      <input type="checkbox" id="hVisible" ${h?.visible === false ? '' : 'checked'}> Visible para los alumnos</label>
+    <div id="hRecado"></div>`, [
+    ...(h ? [{texto:'Desvincular', clase:'tenue', accion: async () => {
+      if(!confirm('¿Desvincular esta hoja? Los alumnos dejarán de ver su avance de esta materia. El archivo del docente no se toca.')) return;
+      const x = await api('hoja_borrar', {id:h.id});
+      if(!x.ok) return alert(x.error);
+      cerrarVentana(); irA('vinculados');
+    }}] : []),
+    {texto: h ? 'Guardar y leer' : 'Vincular y leer', accion: async ev => {
+      const bt = ev.currentTarget; bt.disabled = true; bt.textContent = 'Leyendo la hoja…';
+      const x = await api('hoja_guardar', {id:h?.id, docente:$('#hDocente').value, grupo_id:$('#hGrupo').value,
+        materia:$('#hMateria').value, enlace:$('#hEnlace').value, visible:$('#hVisible').checked});
+      bt.disabled = false; bt.textContent = h ? 'Guardar y leer' : 'Vincular y leer';
+      if(!x.ok){ $('#hRecado').innerHTML = `<div class="recado mal">${escapar(x.error)}</div>`; return; }
+      const res = x.lectura?.resultados?.[0];
+      cerrarVentana(); irA('vinculados');
+      if(res?.error) alert('Se guardó, pero no se pudo leer la hoja: ' + res.error);
+    }}]);
+}
 
 async function verDeseosAdmin(){
   const [r, ra] = await Promise.all([
