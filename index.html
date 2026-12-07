@@ -1844,7 +1844,7 @@ function detalleAvance(m, parcial){
     </div>
     <p class="nota-campo">Viene del registro QR de la entrada, en los días de clase que marcó tu profesor. No cuenta en la calificación.</p>` : ''}
 
-    <p class="nota-campo" style="margin-top:14px">${[pond.Actividades ? `Actividades ${pond.Actividades} %` : '', ...['Portafolio','Examen 1','Examen 2','Producto 1','Producto 2'].filter(k => pond[k]).map(k => `${k} ${pond[k]} %`)].filter(Boolean).join(' · ')}${actualizado ? `<br>Actualizado: ${escapar(actualizado)}` : ''}</p>
+    <p class="nota-campo" style="margin-top:14px">${[pond.Actividades ? `Actividades ${pond.Actividades} %` : '', ...Object.keys(pond).filter(k => k !== 'Actividades' && pond[k]).map(k => `${k} ${pond[k]} %`)].filter(Boolean).join(' · ')}${actualizado ? `<br>Actualizado: ${escapar(actualizado)}` : ''}</p>
   `, m.materia);
   $$('.hoja [data-p]').forEach(b => b.addEventListener('click', () => { cerrarHoja(); detalleAvance(m, Number(b.dataset.p)); }));
 }
