@@ -5526,7 +5526,8 @@ async function verVinculados(){
     </div>
     <div class="tarjeta">
       <h3>Hojas vinculadas (${hojas.length})
-        <span class="der">${esVisor ? '' : `${hojas.length ? '<button class="boton tenue chico" id="vLeerTodas">Leer todas ahora</button> ' : ''}<button class="boton chico" id="vNueva">Vincular hoja</button>`}</span></h3>
+        <span class="der"><button class="boton tenue chico" id="vPlantilla">Generar plantilla</button>
+          ${esVisor ? '' : `${hojas.length ? '<button class="boton tenue chico" id="vLeerTodas">Leer todas ahora</button> ' : ''}<button class="boton chico" id="vNueva">Vincular hoja</button>`}</span></h3>
       ${hojas.length ? `<div class="tabla-marco"><table class="datos">
         <thead><tr><th>Docente</th><th>Materia</th><th>Grupo</th><th>Archivo</th><th>Última lectura</th><th>Alumnos</th><th>Estado</th><th></th></tr></thead>
         <tbody>${hojas.map(h => {
@@ -5553,6 +5554,7 @@ async function verVinculados(){
 
   $('#vCopiar')?.addEventListener('click', () => { navigator.clipboard?.writeText(cuenta); $('#vCopiar').textContent = 'Copiado ✓'; });
   $('#vNueva')?.addEventListener('click', () => formHoja(null));
+  $('#vPlantilla')?.addEventListener('click', formPlantilla);
   $$('#vista .vEditar').forEach(b => b.addEventListener('click', () => formHoja(hojas.find(h => h.id === Number(b.dataset.id)))));
   const leer = async (b, id) => {
     b.disabled = true; const t = b.textContent; b.textContent = 'Leyendo…';
@@ -5600,6 +5602,91 @@ async function rankingHoja(h){
     r.ranking[parcial].map(x => ({lugar: x.lugar ?? '', alumno: x.alumno, matricula: x.matricula, total: x.total ?? '', final: x.lugar ? x.final : '', status: x.nivel || ''})),
     ['lugar','alumno','matricula','total','final','status']));
   $('#ventanaPie').appendChild(exp);
+}
+
+
+/* ==========================================================================
+   PLANTILLA PARA UN DOCENTE
+   Genera el Excel de calificaciones de un grupo y materia a partir de
+   plantilla/plantilla-calificaciones.xlsx (junto a este panel): lista del
+   grupo con matrículas, fórmulas de asistencia QR y la dirección de la
+   asistencia de ese grupo. Todo se arma en el navegador.
+   ========================================================================== */
+function cargarScript(src){
+  return new Promise((ok, mal) => {
+    const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => mal(new Error('No se pudo cargar ' + src));
+    document.head.appendChild(s);
+  });
+}
+// Llena la plantilla de calificaciones (xlsx) editando su XML directamente,
+// para no perder formato, logo, fórmulas ni formatos condicionales.
+async function llenarPlantilla(buf, {grupo, materia, alumnos, url}){
+  const zip = await JSZip.loadAsync(buf);
+  const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const texto = (xml, ref, t) => xml.replace(new RegExp(`<c r="${ref}"( s="\\d+")?[^>]*?(?:/>|>.*?</c>)`),
+    (m, s) => `<c r="${ref}"${s || ''} t="inlineStr"><is><t xml:space="preserve">${esc(t)}</t></is></c>`);
+  const corto = String(grupo).replace(/[^0-9A-Za-z]/g, '').slice(0, 6) || 'G';
+  for(let n = 1; n <= 3; n++){
+    const ruta = `xl/worksheets/sheet${n}.xml`;
+    let xml = await zip.file(ruta).async('string');
+    xml = texto(xml, 'A2', corto);
+    xml = texto(xml, 'A3', String(materia).toUpperCase());
+    alumnos.slice(0, 40).forEach((a, i) => {
+      xml = texto(xml, `B${6 + i}`, a.nombre);
+      xml = texto(xml, `AG${6 + i}`, a.matricula);
+    });
+    zip.file(ruta, xml);
+  }
+  let hojaQR = await zip.file('xl/worksheets/sheet4.xml').async('string');
+  zip.file('xl/worksheets/sheet4.xml', texto(hojaQR, 'H9', url));
+  let libro = await zip.file('xl/workbook.xml').async('string');
+  libro = libro.replace(/name="G-(\d)"/g, (m, n) => `name="${corto}-${n}"`);
+  // Que Excel recalcule todo al abrir (cambiaron nombres y matrículas)
+  libro = /<calcPr[^>]*fullCalcOnLoad/.test(libro) ? libro
+    : /<calcPr/.test(libro) ? libro.replace(/<calcPr/, '<calcPr fullCalcOnLoad="1"') : libro.replace('</workbook>', '<calcPr fullCalcOnLoad="1"/></workbook>');
+  zip.file('xl/workbook.xml', libro);
+  let app = await zip.file('docProps/app.xml')?.async('string');
+  if(app) zip.file('docProps/app.xml', app.replace(/>G-(\d)</g, (m, n) => `>${corto}-${n}<`));
+  return zip.generateAsync({type:'blob', mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', compression:'DEFLATE'});
+}
+
+function formPlantilla(){
+  abrirVentana('Generar plantilla de calificaciones', `
+    <p style="font-size:13.5px;color:var(--texto-suave);margin-top:0">Sale el Excel con la lista del grupo y sus matrículas, las tres pestañas de parcial
+      y la pestaña «Asistencia QR» con la dirección de ese grupo. El docente solo escribe las fechas de sus clases y sus calificaciones.</p>
+    <div class="campo"><label for="pGrupo">Grupo</label>
+      <select id="pGrupo"><option value="">— elige —</option>${(lookups.grupos || []).map(g =>
+        `<option value="${g.id}">${escapar(nombreGrupo(g))}</option>`).join('')}</select></div>
+    <div class="campo"><label for="pMateria">Materia</label><input id="pMateria" placeholder="Ej. Inglés III"></div>
+    <div class="campo"><label for="pDocente">Docente (opcional)</label><input id="pDocente" list="pDocentes">
+      <datalist id="pDocentes">${(lookups.docentes || []).map(d => `<option value="${escapar(d.nombre_completo)}">`).join('')}</datalist></div>
+    <div id="pRecado"></div>`, [
+    {texto:'Descargar plantilla', accion: async ev => {
+      const bt = ev.currentTarget;
+      const grupoId = $('#pGrupo').value, materia = $('#pMateria').value.trim(), docente = $('#pDocente').value.trim();
+      if(!grupoId || !materia){ $('#pRecado').innerHTML = '<div class="recado mal">Elige el grupo y escribe la materia.</div>'; return; }
+      bt.disabled = true; bt.textContent = 'Preparando…';
+      try {
+        const [d] = await Promise.all([
+          api('plantilla_datos', {grupo_id:Number(grupoId), descripcion:[materia, docente].filter(Boolean).join(' · ')}),
+          window.JSZip ? null : cargarScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js')]);
+        if(!d.ok) throw new Error(d.error);
+        if(!d.alumnos.length) throw new Error('Ese grupo no tiene alumnos.');
+        const r = await fetch('plantilla/plantilla-calificaciones.xlsx', {cache:'no-cache'});
+        if(!r.ok) throw new Error('Falta subir plantilla/plantilla-calificaciones.xlsx junto al panel.');
+        const blob = await llenarPlantilla(await r.arrayBuffer(), {grupo:d.grupo, materia, alumnos:d.alumnos,
+          url: d.url || 'Pide al administrador la dirección de asistencia de este grupo.'});
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${d.grupo}_${materia.toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Z0-9]+/g,'_')}.xlsx`;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        $('#pRecado').innerHTML = `<div class="recado bien">Listo: ${d.alumnos.length} alumnos.${d.alumnos.length > 40 ? ' La plantilla tiene lugar para 40; los demás no se incluyeron.' : ''}
+          ${d.aviso ? '<br>' + escapar(d.aviso) : ''}<br>Entrégala al docente: la guarda en su Drive, configura una vez la pestaña «Asistencia QR» y la comparte como Lector con la cuenta del portal.</div>`;
+      } catch(e){
+        $('#pRecado').innerHTML = `<div class="recado mal">${escapar(e.message || String(e))}</div>`;
+      } finally { bt.disabled = false; bt.textContent = 'Descargar plantilla'; }
+    }}]);
 }
 
 function formHoja(h){
