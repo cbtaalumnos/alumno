@@ -5543,12 +5543,13 @@ async function verVinculados(){
             <td style="max-width:280px">${h.error ? `<span class="sello cae">Error</span><div style="font-size:12.5px;color:var(--rojo);margin-top:4px">${escapar(h.error)}</div>`
               : h.leida_en ? `<span class="sello ${h.visible ? 'va' : 'espera'}">${h.visible ? 'Visible para alumnos' : 'Oculta a alumnos'}</span>` : '<span class="sello espera">Sin leer</span>'}
               ${avisos.length ? `<div style="font-size:12px;color:var(--texto-suave);margin-top:4px">${avisos.map(escapar).join('<br>')}</div>` : ''}</td>
-            <td style="white-space:nowrap">${esVisor ? '' : `<button class="boton tenue chico vLeer" data-id="${h.id}">Leer ahora</button>
+            <td style="white-space:nowrap"><button class="boton tenue chico vRanking" data-id="${h.id}"${h.leida_en ? '' : ' disabled'}>Ranking</button>
+              ${esVisor ? '' : `<button class="boton tenue chico vLeer" data-id="${h.id}">Leer ahora</button>
               <button class="boton tenue chico vEditar" data-id="${h.id}">Editar</button>`}</td></tr>`; }).join('')}</tbody></table></div>`
       : `<div class="vacio"><div class="g">🔗</div><p>Todavía no hay hojas vinculadas.</p></div>`}
     </div>
     <p style="font-size:12.5px;color:var(--texto-suave);margin-top:14px;max-width:90ch">El alumno lo ve en Calificaciones › «Avance del parcial · no oficial».
-      La calificación en curso solo cuenta lo que el docente ya calificó; la asistencia de la clase viene del registro QR.</p>`;
+      Ve el mismo Total, Final y Status de la hoja del docente; la asistencia de la clase viene del registro QR.</p>`;
 
   $('#vCopiar')?.addEventListener('click', () => { navigator.clipboard?.writeText(cuenta); $('#vCopiar').textContent = 'Copiado ✓'; });
   $('#vNueva')?.addEventListener('click', () => formHoja(null));
@@ -5561,7 +5562,44 @@ async function verVinculados(){
     irA('vinculados');
   };
   $$('#vista .vLeer').forEach(b => b.addEventListener('click', () => leer(b, Number(b.dataset.id))));
+  $$('#vista .vRanking').forEach(b => b.addEventListener('click', () => rankingHoja(hojas.find(h => h.id === Number(b.dataset.id)))));
   $('#vLeerTodas')?.addEventListener('click', e => leer(e.currentTarget, null));
+}
+
+
+// Ranking del avance no oficial de una hoja (solo panel; el alumno ve únicamente su lugar)
+async function rankingHoja(h){
+  const titulo = `Ranking · ${h.materia || h.resumen?.materia_hoja || 'Materia'} · ${nombreGrupo(h.grupos)}`;
+  abrirVentana(titulo, '<p style="color:var(--texto-suave)">Cargando…</p>', []);
+  const r = await api('hoja_ranking', {id:h.id});
+  if(!r.ok){ $('#ventanaCuerpo').innerHTML = `<div class="recado mal">${escapar(r.error)}</div>`; return; }
+  if(!r.parciales.length){ $('#ventanaCuerpo').innerHTML = '<p>La hoja todavía no tiene alumnos leídos.</p>'; return; }
+  // Se abre en el último parcial que ya tiene calificaciones
+  let parcial = [...r.parciales].reverse().find(p => r.ranking[p].some(x => x.lugar)) || r.parciales[0];
+  const medalla = l => l === 1 ? '🥇' : l === 2 ? '🥈' : l === 3 ? '🥉' : '';
+  const pintar = () => {
+    const filas = r.ranking[parcial];
+    $('#ventanaCuerpo').innerHTML = `
+      <div class="pestanas" style="margin-bottom:12px">${r.parciales.map(p =>
+        `<button data-rp="${p}" class="${p === parcial ? 'activo' : ''}">Parcial ${p}</button>`).join('')}</div>
+      <div class="tabla-marco" style="max-height:56vh;overflow:auto"><table class="datos">
+        <thead><tr><th style="width:70px">Lugar</th><th>Alumno</th><th>Total</th><th>Final</th><th>Status</th></tr></thead>
+        <tbody>${filas.map(x => `<tr>
+          <td><b>${x.lugar ?? '—'}</b> ${medalla(x.lugar)}</td>
+          <td>${escapar(x.alumno)}${x.baja ? ' <span class="sello cae">Baja</span>' : ''}</td>
+          <td>${x.total ?? '—'}</td><td><b>${x.lugar ? x.final : '—'}</b></td>
+          <td>${escapar(x.nivel || '—')}</td></tr>`).join('')}</tbody></table></div>
+      <p style="font-size:12.5px;color:var(--texto-suave);margin-top:10px">Avance no oficial, ordenado por el Total sobre 100. Con el mismo Total se comparte lugar.
+        Los alumnos solo ven su propio lugar («Vas en el lugar 5 de 22»), nunca esta lista.</p>`;
+    $$('#ventanaCuerpo [data-rp]').forEach(b => b.addEventListener('click', () => { parcial = Number(b.dataset.rp); pintar(); }));
+  };
+  pintar();
+  const exp = document.createElement('button');
+  exp.className = 'boton tenue'; exp.textContent = 'Exportar a Excel';
+  exp.addEventListener('click', () => exportarCSV(`ranking_${(h.materia || 'materia').replace(/\W+/g, '_')}_${nombreGrupo(h.grupos).replace(/\W+/g, '')}_P${parcial}`,
+    r.ranking[parcial].map(x => ({lugar: x.lugar ?? '', alumno: x.alumno, matricula: x.matricula, total: x.total ?? '', final: x.lugar ? x.final : '', status: x.nivel || ''})),
+    ['lugar','alumno','matricula','total','final','status']));
+  $('#ventanaPie').appendChild(exp);
 }
 
 function formHoja(h){

@@ -1779,7 +1779,7 @@ function seccionAvance(){
     <div class="lista">${avanceDatos.map((m, i) => {
       const p = parcialActual(m);
       return `<button class="fila" data-av="${i}">
-        <span class="tx"><b>${escapar(m.materia)}</b><small>${escapar(m.docente)} · Parcial ${p.parcial}${p.nivel ? ' · ' + p.nivel.charAt(0) + p.nivel.slice(1).toLowerCase() : ''}</small></span>
+        <span class="tx"><b>${escapar(m.materia)}</b><small>${escapar(m.docente)} · Parcial ${p.parcial}${p.nivel && !sinEvaluar(p) ? ' · ' + p.nivel.charAt(0) + p.nivel.slice(1).toLowerCase() : ''}${p.lugar && !sinEvaluar(p) ? ` · lugar ${p.lugar} de ${p.de}` : ''}</small></span>
         <span class="pastilla ${sinEvaluar(p) ? 'espera' : clasePastilla(p.final)}">${sinEvaluar(p) ? '—' : p.final}</span>${SVG_CHEV}</button>`;
     }).join('')}</div>
     <p class="pie-nota">Es lo que lleva cada profesor en su registro durante el parcial (sobre 100 puntos). La calificación oficial es la que se captura en la SEP.</p>`;
@@ -1813,6 +1813,7 @@ function detalleAvance(m, parcial){
       <div style="min-width:0">
         <div style="font-size:13px;color:var(--texto-suave)">Calificación del parcial</div>
         <div style="font-size:19px;font-weight:700;margin-top:2px">${sinEv ? 'Sin calificaciones todavía' : `${fmtPts(p.total)} de ${p.posible} puntos`}</div>
+        ${p.lugar && !sinEv ? `<div style="font-size:13.5px;color:var(--texto-suave);margin-top:4px">Vas en el lugar <b style="color:var(--texto)">${p.lugar}</b> de ${p.de} del grupo</div>` : ''}
         ${p.nivel && !sinEv ? `<span style="display:inline-block;margin-top:6px;background:${nf};color:${nt};font-size:12.5px;font-weight:700;padding:3px 10px;border-radius:999px">${p.nivel}</span>` : ''}
       </div></div>
     <p class="nota-campo" style="margin-top:-4px">No oficial. Es lo que lleva tu profesor en su registro, sobre 100 puntos: lo que todavía no se aplica cuenta como 0 hasta que se califique. La calificación oficial es la que se captura en la SEP.</p>
