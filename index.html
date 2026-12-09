@@ -815,6 +815,7 @@ body[data-vista="deseos"] #tituloGrande{display:none}
 
       <div class="menu-grupo">Trámites</div>
       <button data-vista="documentos"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></span> Documentos</button>
+      <button data-vista="servicio" style="display:none"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg></span> Servicio Social</button>
       <button data-vista="reportes"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg></span> Mis reportes</button>
       <button data-vista="avisos"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></span> Avisos</button>
       <button data-vista="buzon"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 6.5 12 13l8.5-6.5"/></svg></span> Buzón de sugerencias</button>
@@ -1082,6 +1083,7 @@ async function abrirPortal(){
   irA(TITULOS[ir] ? ir : 'inicio');
 
   actualizarPendientes();
+  revisarServicio();
   renovarSuscripcion();
 }
 
@@ -1328,7 +1330,7 @@ const TITULOS = {
   inicio:'Inicio', datos:'Mis datos', horario:'Horario',
   calificaciones:'Calificaciones', asistencia:'Asistencia',
   documentos:'Documentos', reportes:'Mis reportes', buzon:'Buzón de quejas y sugerencias',
-  avisos:'Avisos', clave:'Cambiar contraseña', deseos:'Deseos 2027'
+  avisos:'Avisos', clave:'Cambiar contraseña', deseos:'Deseos 2027', servicio:'Servicio Social'
 };
 
 $('#menu').addEventListener('click', e => {
@@ -1383,6 +1385,7 @@ async function irA(vista){
     else if(vista === 'clave')          verClave();
     else if(vista === 'buzon')          verBuzon();
     else if(vista === 'deseos')         await verDeseos();
+    else if(vista === 'servicio')       await verServicio();
   } catch(e){
     $('#vista').innerHTML = `<div class="recado mal">No se pudieron cargar los datos. Revisa tu conexión y vuelve a intentar.</div>`;
   }
@@ -1445,6 +1448,7 @@ const ICO = {
   reportes:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg>',
   datos:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
   clave:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>',
+  servicio:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>',
   buzon:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 6.5 12 13l8.5-6.5"/></svg>',
   salir:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/></svg>',
   doc:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 12v5M9.5 14.5h5"/></svg>',
@@ -1507,6 +1511,7 @@ function abrirMas(){
       ${fila('horario', ICO.horario, '#0A84FF', 'Horario', 0)}
       ${fila('avisos', ICO.avisos, '#FF9F0A', 'Avisos', cuentas.avisos)}
       ${fila('reportes', ICO.reportes, '#AF52DE', 'Mis reportes', cuentas.reportes)}
+      ${ssInscrito ? fila('servicio', ICO.servicio, '#34C759', 'Servicio Social', ssSinLeer) : ''}
       ${fila('buzon', ICO.buzon, '#30B0C7', 'Buzón de quejas y sugerencias', 0)}
       ${temporadaDeseos().visible ? fila('deseos', ICO.estrella, '#1C1D1F', 'Deseos 2027', 0) : ''}
     </div>
@@ -2775,6 +2780,155 @@ function abrirDocumento(doc){
   // A diferencia de las data URL, estos sí se pueden abrir en pestaña nueva.
   if(!doc?.url){ alert('No se pudo abrir el archivo.'); return; }
   window.open(doc.url, '_blank', 'noopener');
+}
+
+
+/* ==========================================================================
+   SERVICIO SOCIAL
+   El trámite se lleva en el portal docente (Vinculación). Aquí el alumno
+   ve sus pasos, descarga los formatos y las cartas, y sube cada documento
+   en orden. Solo aparece si Vinculación lo inscribió.
+   ========================================================================== */
+let ssInscrito = false, ssSinLeer = 0;
+
+async function revisarServicio(){
+  try {
+    const r = await llamar('servicio-social', {accion:'estado', token:sesion.token});
+    ssInscrito = !!(r.ok && r.inscrito);
+    ssSinLeer = ssInscrito ? (r.avisos || []).filter(a => !a.leida).length : 0;
+    const b = document.querySelector('#menu button[data-vista="servicio"]');
+    if(b) b.style.display = ssInscrito ? '' : 'none';
+    if(ssInscrito) ponerCuenta('servicio', ssSinLeer);
+  } catch(_){ /* si falla, el menú simplemente no aparece */ }
+}
+
+const SELLO_SS = {
+  aprobado:'<span class="sello va">Aprobado</span>',
+  enviado:'<span class="sello info">En revisión</span>',
+  observado:'<span class="sello ojo">Hay que corregirlo</span>',
+  toca:'<span class="sello cae">Te toca subirlo</span>',
+  espera:'<span class="sello espera">Pendiente</span>',
+  vinc:'<span class="sello espera">Lo sube Vinculación</span>',
+};
+
+async function verServicio(){
+  const r = await llamar('servicio-social', {accion:'estado', token:sesion.token});
+  if(document.body.dataset.vista !== 'servicio') return;
+  if(!r.ok) throw new Error(r.error || 'error');
+  if(!r.inscrito){
+    $('#vista').innerHTML = '<div class="tarjeta"><div class="vacio"><div class="g">◈</div><p>No estás inscrito en servicio social.</p></div></div>';
+    return;
+  }
+  const docs = r.documentos || [];
+  const de = p => docs.filter(d => d.tipo === p.tipo && Number(d.numero) === Number(p.numero));
+  const actual = r.paso_actual;
+  const esActual = p => actual && actual.tipo === p.tipo && Number(actual.numero) === Number(p.numero);
+  const aprobados = (r.pasos || []).filter(p => de(p).some(d => d.estado === 'aprobado')).length;
+  const total = (r.pasos || []).length;
+  const avisos = r.avisos || [];
+
+  let recado;
+  if(!actual) recado = '<div class="recado bien" style="margin-top:0">¡Terminaste tu servicio social! Todos tus documentos están aprobados.</div>';
+  else if(actual.quien === 'vinculacion') recado = `<div class="recado ojo" style="margin-top:0">Vinculación está preparando tu <b>${escapar(actual.nombre)}</b>. Te avisaremos aquí cuando esté lista.</div>`;
+  else {
+    const u = de(actual).at(-1);
+    recado = u?.estado === 'enviado'
+      ? `<div class="recado ojo" style="margin-top:0">Tu <b>${escapar(actual.nombre)}</b> está en revisión. Vinculación te avisará aquí.</div>`
+      : u?.estado === 'observado'
+      ? `<div class="recado mal" style="margin-top:0">Vinculación hizo observaciones a tu <b>${escapar(actual.nombre)}</b>. Corrígelo y vuelve a subirlo abajo.</div>`
+      : `<div class="recado ojo" style="margin-top:0">Siguiente paso: sube tu <b>${escapar(actual.nombre)}</b> en PDF.</div>`;
+  }
+
+  $('#vista').innerHTML = `
+    ${recado}
+    <div class="tarjeta" style="margin:14px 0">
+      <div class="cuerpo">
+        <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--texto-suave);margin-bottom:6px">
+          <span>${r.institucion ? escapar(r.institucion) : 'Tu avance'}</span><span>${aprobados} de ${total}</span></div>
+        <div style="height:8px;border-radius:99px;background:var(--linea, #E5E5EA);overflow:hidden">
+          <div style="height:100%;width:${Math.round(100 * aprobados / Math.max(total, 1))}%;background:#34C759"></div></div>
+      </div>
+    </div>
+
+    ${avisos.length ? `<div class="tarjeta" style="margin-bottom:14px"><h3>Avisos de Vinculación</h3><div class="cuerpo">
+      ${avisos.slice(0, 8).map(a => `<p style="font-size:13.5px;margin:0 0 8px;${a.leida ? 'color:var(--texto-suave)' : 'font-weight:600'}">${escapar(a.texto)}
+        <span style="display:block;font-weight:400;font-size:12px;color:var(--texto-suave)">${fecha(String(a.creado).slice(0, 10))}</span></p>`).join('')}
+    </div></div>` : ''}
+
+    ${(r.formatos || []).length ? `<div class="tarjeta" style="margin-bottom:14px"><h3>Formatos</h3><div class="cuerpo">
+      <p style="font-size:12.5px;color:var(--texto-suave);margin:0 0 10px">Descárgalos y llénalos. Aquí no se pueden modificar.</p>
+      ${r.formatos.map(f => `<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+        <span style="flex:1;font-size:13.5px">${escapar(f.titulo)}</span>
+        <button class="boton tenue chico ssVer" data-ruta="${escapar(f.ruta)}">Descargar</button></div>`).join('')}
+    </div></div>` : ''}
+
+    <div class="rejilla">
+      ${(r.pasos || []).map(p => {
+        const h = de(p), u = h.at(-1);
+        const ok = h.some(d => d.estado === 'aprobado');
+        const tu = esActual(p);
+        const sello = ok ? SELLO_SS.aprobado
+          : tu && p.quien === 'vinculacion' ? SELLO_SS.vinc
+          : tu ? (u ? SELLO_SS[u.estado] : SELLO_SS.toca)
+          : SELLO_SS.espera;
+        const puedeSubir = tu && p.quien === 'alumno' && (!u || u.estado === 'observado');
+        const aprobado = h.filter(d => d.estado === 'aprobado').at(-1);
+        return `<div class="tarjeta" data-ss="${escapar(p.tipo)}" data-num="${Number(p.numero)}" style="margin-bottom:14px;${!ok && !tu ? 'opacity:.6' : ''}">
+          <h3${!ok && !tu && !u ? ' style="border-bottom:0"' : ''}>${escapar(p.nombre)}<span style="margin-left:auto">${sello}</span></h3>
+          <div class="cuerpo"${!ok && !tu && !u ? ' style="display:none"' : ''}>
+            ${u?.estado === 'observado' && u.observaciones ? `<div class="recado ojo" style="margin-top:0;margin-bottom:12px"><b>Observaciones:</b> ${escapar(u.observaciones)}</div>` : ''}
+            ${p.quien === 'vinculacion'
+              ? (aprobado?.ruta ? `<button class="boton chico ssVer" data-ruta="${escapar(aprobado.ruta)}">Descargar ${escapar(p.nombre)}</button>`
+                                : `<p style="font-size:13px;color:var(--texto-suave);margin:0">Te la entrega Vinculación.</p>`)
+              : (u?.ruta ? `<p style="font-size:12.5px;color:var(--texto-suave);margin:0 0 10px">${escapar(u.archivo_nombre || 'archivo')} · subido el ${fecha(String(u.creado).slice(0, 10))}</p>
+                           <button class="boton tenue chico ssVer" data-ruta="${escapar(u.ruta)}" style="margin-bottom:${puedeSubir ? '12px' : '0'}">Ver lo que subí</button>` : '')}
+            ${puedeSubir ? `<label style="font-size:13px;font-weight:600;display:block;margin:4px 0 6px">${u ? 'Subir la versión corregida' : 'Subir archivo'}</label>
+              <input type="file" class="ssArchivo" accept="application/pdf,.pdf" style="width:100%;font-size:13px">
+              <p style="margin-top:7px;font-size:12.5px;color:var(--texto-suave)">Formato: PDF, máximo 5 MB.</p>` : ''}
+            <div class="ssRecado"></div>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+
+  // Botones (directos sobre cada elemento: no se acumulan entre visitas)
+  $$('#vista .ssVer').forEach(b => b.addEventListener('click', async () => {
+    const ventana = window.open('', '_blank');
+    const res = await llamar('servicio-social', {accion:'url', token:sesion.token, ruta:b.dataset.ruta});
+    if(!res.ok || !res.url){ ventana?.close(); alert(res.error || 'No se pudo abrir el archivo.'); return; }
+    if(ventana) ventana.location.href = res.url; else window.open(res.url, '_blank', 'noopener');
+  }));
+  $$('#vista .ssArchivo').forEach(inp => inp.addEventListener('change', async () => {
+    const archivo = inp.files[0];
+    if(!archivo) return;
+    const caja = inp.closest('[data-ss]');
+    const aviso = caja.querySelector('.ssRecado');
+    if(!/\.pdf$/i.test(archivo.name) && archivo.type !== 'application/pdf'){ aviso.innerHTML = '<div class="recado mal">Solo se aceptan archivos PDF.</div>'; return; }
+    if(archivo.size > 5 * 1024 * 1024){ aviso.innerHTML = '<div class="recado mal">El PDF pesa más de 5 MB. Redúcelo e inténtalo de nuevo.</div>'; return; }
+    aviso.innerHTML = '<div class="recado ojo">Subiendo…</div>';
+    inp.disabled = true;
+    try {
+      const b64 = await new Promise((ok, mal) => {
+        const fr = new FileReader();
+        fr.onload = () => ok(String(fr.result).split(',')[1]);
+        fr.onerror = () => mal(new Error('No se pudo leer el archivo.'));
+        fr.readAsDataURL(archivo);
+      });
+      const res = await llamar('servicio-social', {accion:'subir', token:sesion.token,
+        tipo:caja.dataset.ss, numero:Number(caja.dataset.num), nombre_archivo:archivo.name, b64});
+      if(!res.ok){ aviso.innerHTML = `<div class="recado mal">${escapar(res.error)}</div>`; inp.disabled = false; return; }
+      aviso.innerHTML = '<div class="recado bien">Listo. Vinculación lo revisará y te avisará aquí.</div>';
+      setTimeout(() => irA('servicio'), 1300);
+    } catch(err){
+      aviso.innerHTML = `<div class="recado mal">${escapar(err.message)}</div>`;
+      inp.disabled = false;
+    }
+  }));
+
+  // Avisos vistos
+  if(avisos.some(a => !a.leida)){
+    llamar('servicio-social', {accion:'vistos', token:sesion.token}).then(() => { ssSinLeer = 0; ponerCuenta('servicio', 0); }).catch(() => {});
+  }
 }
 
 /* ---- Avisos -------------------------------------------------------------- */
