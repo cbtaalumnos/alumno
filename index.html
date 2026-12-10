@@ -1649,6 +1649,8 @@ async function verInicio(){
       </span>${SVG_CHEV}
     </button>
 
+    <div id="ssInicio">${tarjetaServicio()}</div>
+
     ${ultimo ? `
     <button class="renglon-widget" data-ir="avisos" style="display:block">
       <span style="display:flex;justify-content:space-between;align-items:center">
@@ -1667,6 +1669,7 @@ async function verInicio(){
    </div>`;
   engancharIr();
   engancharTarjetaNotificaciones();
+  revisarServicio();      // refresca la tarjeta de servicio social sin hacer esperar
 }
 
 /* ---- Calificaciones: selector de parcial y hoja de detalle ---------------- */
@@ -2789,13 +2792,17 @@ function abrirDocumento(doc){
    ve sus pasos, descarga los formatos y las cartas, y sube cada documento
    en orden. Solo aparece si Vinculación lo inscribió.
    ========================================================================== */
-let ssInscrito = false, ssSinLeer = 0;
+let ssInscrito = false, ssSinLeer = 0, ssEstado = null;
 
 async function revisarServicio(){
   try {
     const r = await llamar('servicio-social', {accion:'estado', token:sesion.token});
     ssInscrito = !!(r.ok && r.inscrito);
+    ssEstado = ssInscrito ? r : null;
     ssSinLeer = ssInscrito ? (r.avisos || []).filter(a => !a.leida).length : 0;
+    // Si está en el Inicio, se pone (o actualiza) la tarjeta de servicio social
+    const caja = document.getElementById('ssInicio');
+    if(caja) caja.innerHTML = tarjetaServicio();
     const b = document.querySelector('#menu button[data-vista="servicio"]');
     if(b) b.style.display = ssInscrito ? '' : 'none';
     if(ssInscrito) ponerCuenta('servicio', ssSinLeer);
@@ -2810,6 +2817,38 @@ const SELLO_SS = {
   espera:'<span class="sello espera">Pendiente</span>',
   vinc:'<span class="sello espera">Lo sube Vinculación</span>',
 };
+
+// Tarjeta del Inicio, debajo de «Te faltan N documentos»: qué sigue en su
+// servicio social y qué documentos le faltan por subir
+function tarjetaServicio(){
+  const r = ssEstado;
+  if(!ssInscrito || !r) return '';
+  const docs = r.documentos || [];
+  const de = p => docs.filter(d => d.tipo === p.tipo && Number(d.numero) === Number(p.numero));
+  const pasos = r.pasos || [];
+  const aprobado = p => de(p).some(d => d.estado === 'aprobado');
+  const aprobados = pasos.filter(aprobado).length;
+  const faltan = pasos.filter(p => p.quien === 'alumno' && !aprobado(p));
+  const actual = r.paso_actual;
+  const u = actual ? de(actual).at(-1) : null;
+  let titulo, color;
+  if(!actual){ titulo = 'Servicio social terminado'; color = '#34C759'; }
+  else if(actual.quien === 'vinculacion'){ titulo = `Vinculación prepara tu ${actual.nombre}`; color = '#0A84FF'; }
+  else if(u?.estado === 'observado'){ titulo = `Corrige tu ${actual.nombre}`; color = '#FF3B30'; }
+  else if(u?.estado === 'enviado'){ titulo = `Tu ${actual.nombre} está en revisión`; color = '#0A84FF'; }
+  else { titulo = `Te toca subir: ${actual.nombre}`; color = '#FF9F0A'; }
+  const detalle = !actual ? 'Todos tus documentos están aprobados' : `${aprobados} de ${pasos.length} aprobados`;
+  const lista = actual && faltan.length
+    ? `Te falta${faltan.length === 1 ? '' : 'n'} ${faltan.length}: ${faltan.map(p => p.nombre).join(', ')}` : '';
+  return `<button class="renglon-widget" onclick="irA('servicio')">
+      ${cuadro(ICO.servicio, color)}
+      <span style="flex:1;min-width:0">
+        <b>${escapar(titulo)}</b>
+        <small>Servicio social · ${escapar(detalle)}</small>
+        ${lista ? `<small style="margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${escapar(lista)}</small>` : ''}
+      </span>${ssSinLeer ? globo(ssSinLeer) : ''}${SVG_CHEV}
+    </button>`;
+}
 
 async function verServicio(){
   const r = await llamar('servicio-social', {accion:'estado', token:sesion.token});
