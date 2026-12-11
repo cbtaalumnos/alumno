@@ -752,7 +752,7 @@ body[data-vista="deseos"] #tituloGrande{display:none}
         <span>Mantener la sesión abierta</span>
         <input type="checkbox" id="chkRecordar" class="interruptor" role="switch">
       </label>
-      <p class="nota-campo">Actívalo solo en tu propio celular. En un equipo compartido, déjalo apagado.</p>
+      <p class="nota-campo">Actívalo solo en tu propio celular (en la app instalada ya viene activado). En un equipo compartido, déjalo apagado. Las notificaciones te siguen llegando aunque se cierre la sesión, a menos que toques «Cerrar sesión».</p>
 
       <div id="recadoEntrar"></div>
       <button class="boton ancho" id="btnEntrar">Entrar</button>
@@ -879,7 +879,7 @@ const bolsa = (() => {
     recuerda: () => recordar,
     recordar(v){
       recordar = !!v;
-      if(loc){ if(v) loc.setItem('cbta291_recordar', '1'); else loc.removeItem('cbta291_recordar'); }
+      if(loc) loc.setItem('cbta291_recordar', v ? '1' : '0');   // '0' = el alumno lo apagó a propósito
     },
     lee:  k => (ses && ses.getItem(k)) ?? (loc && loc.getItem(k)) ?? memoria[k] ?? null,
     pon:  (k,v) => { const s = (recordar && loc) ? loc : ses; if(s) s.setItem(k,v); else memoria[k] = v; },
@@ -975,6 +975,13 @@ function ordenarBoleta(filas){
    ========================================================================== */
 
 $('#btnEntrar').addEventListener('click', entrar);
+// En la app instalada (ícono en el celular) la sesión se mantiene abierta por
+// omisión: es el teléfono del alumno y así no tiene que entrar a cada rato.
+// En el navegador sigue apagado, por si es un equipo compartido.
+const enAppInstalada = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+if(enAppInstalada && localStorage && localStorage.getItem('cbta291_recordar') === null){
+  try { bolsa.recordar(true); } catch(_) {}
+}
 if($('#chkRecordar')) $('#chkRecordar').checked = bolsa.recuerda();
 document.querySelectorAll('[data-ojo]').forEach(b => b.addEventListener('click', () => {
   const i = document.getElementById(b.dataset.ojo);
