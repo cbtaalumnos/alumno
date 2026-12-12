@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <script>
-/* Celular de un papá o tutor (vinculado con su tirita): se abre su portal.
-   «?alumno=1» (el botón «Alumno» de padres.html) lo evita en esta pestaña. */
+/* Celular de un papá o tutor (vinculado con su tirita): el mismo portal en
+   «modo papá», de solo consulta. «?alumno=1» lo evita en esta pestaña. */
 try{var s0=sessionStorage,l0=localStorage,q0=location.search;
 if(/[?&]alumno=1/.test(q0))s0.setItem('cbta291_soy_alumno','1');
 if(l0.getItem('cbta291_tutor')&&!s0.getItem('cbta291_soy_alumno')&&!(s0.getItem('cbta291_token')||l0.getItem('cbta291_token')))
-location.replace('padres.html');}catch(e){}
+document.documentElement.classList.add('modo-padre','retomando');}catch(e){}
 /* Si hay una sesión guardada, no se muestra la pantalla de acceso mientras se retoma */
 try{var s=sessionStorage,l=localStorage;
 if((s.getItem('cbta291_token')||l.getItem('cbta291_token'))&&(s.getItem('cbta291_alumno')||l.getItem('cbta291_alumno')))
@@ -568,6 +568,15 @@ table.datos tbody tr:hover{background:transparent}
 .segmentado button[aria-selected="true"]{background:var(--capa);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.14)}
 .acceso-tipo span,.acceso-tipo a{border-radius:7px;padding:7px 4px;font-size:14px;text-align:center;text-decoration:none;color:var(--texto)}
 .acceso-tipo span{background:var(--capa);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.14)}
+/* ---- Modo papá: el mismo portal, solo consulta ---- */
+#barraPadre{display:none}
+html.modo-padre #barraPadre{display:flex;align-items:center;gap:10px;margin:10px 16px 0;padding:9px 12px;border-radius:12px;
+  background:var(--capa);border:0;width:calc(100% - 32px);max-width:760px;text-align:left;font:inherit;color:var(--texto);cursor:pointer}
+#barraPadre .tx{flex:1;min-width:0;font-size:13.5px;line-height:1.3}
+#barraPadre .tx small{display:block;color:var(--texto-suave);font-size:12px}
+#barraPadre .ir{font-size:13px;font-weight:600;color:var(--verde)}
+html.modo-padre #menu button[data-vista="clave"],html.modo-padre #menu button[data-vista="servicio"]{display:none!important}
+.solo-lectura{font-size:13px;color:var(--texto-suave);background:var(--relleno);border-radius:10px;padding:10px 12px;margin:0 0 14px}
 @media (prefers-color-scheme:dark){.segmentado button[aria-selected="true"]{background:#636366}}
 .etiqueta-seccion{font-size:13px;color:var(--texto-suave);text-transform:uppercase;letter-spacing:.02em;margin:22px 16px 7px}
 .pie-nota{font-size:13px;color:var(--texto-suave);margin:8px 16px 0;line-height:1.45;max-width:70ch}
@@ -857,6 +866,7 @@ body[data-vista="deseos"] #tituloGrande{display:none}
         <button class="avatar" id="btnAvatar" aria-label="Mis datos"></button>
       </div>
     </header>
+    <button type="button" id="barraPadre" aria-label="Opciones de papá o mamá"></button>
 
     <h1 class="titulo-grande" id="tituloGrande"></h1>
     <div class="vista" id="vista"></div>
@@ -909,10 +919,22 @@ const bolsa = (() => {
 
 let sesion = { token:null, alumno:null };
 let cache = {};
+
+/* ---- Modo papá ----------------------------------------------------------
+   El papá ve el mismo portal, de solo consulta. Las llamadas a
+   portal-alumno se mandan a portal-padres con el token de su celular y el
+   hijo elegido; esa función solo responde consultas. */
+const MODO_PADRE = document.documentElement.classList.contains('modo-padre');
+const padre = { token: null, hijos: [], hijoId: null, prefs: {} };
+try { padre.token = localStorage.getItem('cbta291_tutor'); } catch(_) {}
 let registroPendiente = false;
 
 /* --- Llamadas a las Edge Functions ---------------------------------------- */
 async function llamar(funcion, cuerpo){
+  if(MODO_PADRE){
+    if(funcion === 'servicio-social' || funcion === 'auth') return {ok:false, error:'No disponible para padres.'};
+    if(funcion === 'portal-alumno'){ funcion = 'portal-padres'; cuerpo = {...cuerpo, token: padre.token, alumno_id: padre.hijoId}; }
+  }
   const r = await fetch(SUPABASE_URL + '/functions/v1/' + funcion, {
     method:'POST',
     headers:{
@@ -1095,7 +1117,7 @@ async function abrirPortal(){
   // Si aún no completó su registro, no puede pasar a lo demás
   try {
     const perfil = await traer('perfil');
-    if(perfil.alumno && !perfil.alumno.datos_completos){
+    if(perfil.alumno && !perfil.alumno.datos_completos && !MODO_PADRE){
       registroPendiente = true;
       document.body.classList.add('registrando');
       $('#vista').innerHTML = '<div class="cargando">Cargando…</div>';
@@ -1110,11 +1132,17 @@ async function abrirPortal(){
   irA(TITULOS[ir] ? ir : 'inicio');
 
   actualizarPendientes();
-  revisarServicio();
+  if(!MODO_PADRE) revisarServicio();
   renovarSuscripcion();
 }
 
 function cerrarPorExpiracion(){
+  if(MODO_PADRE){
+    // La escuela desvinculó este celular: se vuelve a la entrada con código
+    try { localStorage.removeItem('cbta291_tutor'); } catch(_) {}
+    location.replace('padres.html');
+    return;
+  }
   bolsa.tira('cbta291_token');
   bolsa.tira('cbta291_alumno');
   location.reload();
@@ -1385,6 +1413,7 @@ window.addEventListener('scroll', () => {
 }, {passive:true});
 
 async function irA(vista){
+  if(MODO_PADRE && ['clave', 'deseos', 'servicio'].includes(vista)) vista = 'inicio';
   if(registroPendiente){ await verRegistroInicial(); return; }
   cerrarHoja();
   $$('#menu button').forEach(b => b.classList.toggle('activo', b.dataset.vista === vista));
@@ -1413,6 +1442,7 @@ async function irA(vista){
     else if(vista === 'buzon')          verBuzon();
     else if(vista === 'deseos')         await verDeseos();
     else if(vista === 'servicio')       await verServicio();
+    if(MODO_PADRE) soloLectura(vista);
   } catch(e){
     $('#vista').innerHTML = `<div class="recado mal">No se pudieron cargar los datos. Revisa tu conexión y vuelve a intentar.</div>`;
   }
@@ -1537,21 +1567,22 @@ function abrirMas(){
     <div class="lista">
       ${fila('horario', ICO.horario, '#0A84FF', 'Horario', 0)}
       ${fila('avisos', ICO.avisos, '#FF9F0A', 'Avisos', cuentas.avisos)}
-      ${fila('reportes', ICO.reportes, '#AF52DE', 'Mis reportes', cuentas.reportes)}
+      ${fila('reportes', ICO.reportes, '#AF52DE', MODO_PADRE ? 'Reportes' : 'Mis reportes', cuentas.reportes)}
       ${ssInscrito ? fila('servicio', ICO.servicio, '#34C759', 'Servicio Social', ssSinLeer) : ''}
       ${fila('buzon', ICO.buzon, '#30B0C7', 'Buzón de quejas y sugerencias', 0)}
       ${temporadaDeseos().visible ? fila('deseos', ICO.estrella, '#1C1D1F', 'Deseos 2027', 0) : ''}
     </div>
     <div class="lista" style="margin-top:18px">
       <button class="fila" id="masNotif">${cuadro(ICO.campana, '#FF3B30')}<span class="tx"><b>Notificaciones</b></span>${SVG_CHEV}</button>
-      ${fila('datos', ICO.datos, '#8E8E93', 'Mis datos', 0)}
-      ${fila('clave', ICO.clave, '#8E8E93', 'Cambiar contraseña', 0)}
+      ${fila('datos', ICO.datos, '#8E8E93', MODO_PADRE ? 'Datos del alumno' : 'Mis datos', 0)}
+      ${MODO_PADRE ? '' : fila('clave', ICO.clave, '#8E8E93', 'Cambiar contraseña', 0)}
     </div>
     <div class="lista" style="margin-top:18px">
-      <button class="fila" id="masSalir" style="color:#FF3B30;justify-content:center;font-weight:500">Cerrar sesión</button>
+      ${MODO_PADRE ? '<button class="fila" id="masSalir" style="justify-content:center;font-weight:600;color:var(--verde)">Mis hijos y ajustes</button>'
+        : '<button class="fila" id="masSalir" style="color:#FF3B30;justify-content:center;font-weight:500">Cerrar sesión</button>'}
     </div>`, 'Más secciones');
   h.querySelectorAll('[data-ir]').forEach(b => b.addEventListener('click', () => { cerrarHoja(); irA(b.dataset.ir); }));
-  h.querySelector('#masSalir').addEventListener('click', () => { cerrarHoja(); $('#btnSalir').click(); });
+  h.querySelector('#masSalir').addEventListener('click', () => { cerrarHoja(); if(MODO_PADRE) opcionesPadre(); else $('#btnSalir').click(); });
   h.querySelector('#masNotif').addEventListener('click', () => abrirNotificaciones());
 }
 
@@ -1633,7 +1664,7 @@ async function verInicio(){
     <div class="saludo" style="display:flex;align-items:center;gap:14px">
       <div style="flex:1;min-width:0">
         <div class="fecha">${escapar(hoyTxt)}</div>
-        <h1>Hola, ${escapar(tituloPropio(String(a.nombres || '').split(/\s+/)[0]))}</h1>
+        <h1>${MODO_PADRE ? 'Así va' : 'Hola,'} ${escapar(tituloPropio(String(a.nombres || '').split(/\s+/)[0]))}</h1>
         <p>${escapar(grupo)}${carrera ? ' · ' + escapar(tituloPropio(carrera)) : ''}</p>
       </div>
       <button class="avatar-grande" data-ir="datos" aria-label="Mis datos">${perfil.foto
@@ -1669,7 +1700,7 @@ async function verInicio(){
     <button class="renglon-widget" data-ir="documentos">
       ${faltan.length ? cuadro(ICO.doc, '#FF9F0A') : cuadro(ICO.ok, '#34C759')}
       <span style="flex:1;min-width:0">
-        <b>${faltan.length ? `Te falta${faltan.length === 1 ? '' : 'n'} ${faltan.length} documento${faltan.length === 1 ? '' : 's'}` : 'Expediente completo'}</b>
+        <b>${faltan.length ? `${MODO_PADRE ? 'Le' : 'Te'} falta${faltan.length === 1 ? '' : 'n'} ${faltan.length} documento${faltan.length === 1 ? '' : 's'}` : 'Expediente completo'}</b>
         <small style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${faltan.length
           ? (porCorregir ? `${porCorregir} por corregir · ` : '') + escapar(faltan.slice(0, 2).map(d => nombreBonito(d.nombre)).join(' y ')) + (faltan.length > 2 ? '…' : '')
           : 'Control Escolar aceptó todos tus documentos'}</small>
@@ -1689,8 +1720,8 @@ async function verInicio(){
     </button>` : ''}
 
     <div class="lista" style="margin-top:12px">
-      <button class="fila" data-ir="horario">${cuadro(ICO.horario, '#0A84FF')}<span class="tx"><b>Horario de mi grupo</b></span>${SVG_CHEV}</button>
-      <button class="fila" data-ir="reportes">${cuadro(ICO.reportes, '#AF52DE')}<span class="tx"><b>Mis reportes</b></span>${globo(cuentas.reportes)}${SVG_CHEV}</button>
+      <button class="fila" data-ir="horario">${cuadro(ICO.horario, '#0A84FF')}<span class="tx"><b>${MODO_PADRE ? 'Horario de su grupo' : 'Horario de mi grupo'}</b></span>${SVG_CHEV}</button>
+      <button class="fila" data-ir="reportes">${cuadro(ICO.reportes, '#AF52DE')}<span class="tx"><b>${MODO_PADRE ? 'Reportes' : 'Mis reportes'}</b></span>${globo(cuentas.reportes)}${SVG_CHEV}</button>
       <button class="fila" data-ir="avisos">${cuadro(ICO.avisos, '#FF9F0A')}<span class="tx"><b>Todos los avisos</b></span>${globo(cuentas.avisos)}${SVG_CHEV}</button>
     </div>
    </div>`;
@@ -2078,6 +2109,7 @@ const DESEOS_ABRE = '2026-12-01', DESEOS_CIERRA = '2027-01-15', DESEOS_VISIBLE_H
 let deseosDatos = null, deseosFiltro = 'todos';
 
 function temporadaDeseos(){
+  if(MODO_PADRE) return {visible:false, abierta:false};
   const hoy = new Date().toLocaleDateString('en-CA', {timeZone:'America/Cancun'});
   return {visible: hoy >= DESEOS_ABRE && hoy <= DESEOS_VISIBLE_HASTA, abierta: hoy >= DESEOS_ABRE && hoy <= DESEOS_CIERRA};
 }
@@ -2252,10 +2284,19 @@ function verBuzon(enviado = false){
     $('#otroMensaje').addEventListener('click', () => verBuzon());
     return;
   }
+  const datosPadre = MODO_PADRE ? (() => { try { return JSON.parse(localStorage.getItem('cbta291_tutor_firma') || '{}'); } catch(_) { return {}; } })() : {};
   $('#vista').innerHTML = `
    <div style="max-width:560px">
-    <p class="pie-nota" style="margin:0 4px 14px;font-size:14.5px">Cuéntanos qué podemos mejorar, qué no te parece bien o qué te gustó.
-      Tu mensaje llega directamente a la administración del plantel.</p>
+    <p class="pie-nota" style="margin:0 4px 14px;font-size:14.5px">${MODO_PADRE
+      ? 'Buzón de madres, padres y tutores. Cuéntenos qué podemos mejorar, qué no le parece bien o qué le gustó. Su mensaje llega directamente a la administración del plantel.'
+      : 'Cuéntanos qué podemos mejorar, qué no te parece bien o qué te gustó. Tu mensaje llega directamente a la administración del plantel.'}</p>
+    ${MODO_PADRE ? `<div class="grupo-campos" style="margin-bottom:14px">
+      <div class="campo"><label for="buzonNombre">Su nombre completo</label>
+        <input id="buzonNombre" type="text" autocomplete="name" maxlength="120" value="${escapar(datosPadre.nombre || '')}" placeholder="Nombre y apellidos"></div>
+      <div class="campo"><label for="buzonParentesco">Parentesco con el alumno</label>
+        <select id="buzonParentesco"><option value="">Elegir…</option>${[['MAMA','Mamá'],['PAPA','Papá'],['TUTOR','Tutor o tutora'],['ABUELO','Abuelo o abuela'],['OTRO','Otro familiar']]
+          .map(([v, l]) => `<option value="${v}"${datosPadre.parentesco === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+    </div>` : ''}
     <div class="buzon-tipos" role="group" aria-label="Tipo de mensaje">
       ${TIPOS.map(([k, t, s, e]) => `<button type="button" data-tipo="${k}" aria-pressed="${k === buzonTipo}">
         <span aria-hidden="true" style="font-size:22px">${e}</span><b>${t}</b><small>${s}</small></button>`).join('')}
@@ -2263,7 +2304,9 @@ function verBuzon(enviado = false){
     <div class="etiqueta-seccion">Tu mensaje</div>
     <textarea id="buzonTexto" class="buzon-texto" maxlength="2000" placeholder="Escribe aquí con respeto y con el mayor detalle posible…"></textarea>
     <div style="text-align:right;font-size:12px;color:var(--texto-suave);margin:4px 6px 0" id="buzonCuenta">0 / 2000</div>
-    <p class="nota-campo">Tu mensaje se envía con tu nombre y tu grupo, para que la administración pueda darle seguimiento.</p>
+    <p class="nota-campo">${MODO_PADRE
+      ? 'Su mensaje se envía con su nombre, su parentesco y el nombre y grupo de su hijo o hija, para darle seguimiento. No es anónimo.'
+      : 'Tu mensaje se envía con tu nombre y tu grupo, para que la administración pueda darle seguimiento.'}</p>
     <div id="buzonRecado"></div>
     <button class="boton ancho" id="buzonEnviar" style="width:100%;margin-top:18px">Enviar mensaje</button>
    </div>`;
@@ -2276,12 +2319,19 @@ function verBuzon(enviado = false){
   tx.addEventListener('input', () => { $('#buzonCuenta').textContent = `${tx.value.length} / 2000`; });
   $('#buzonEnviar').addEventListener('click', async () => {
     const mensaje = tx.value.trim();
+    let firma = {};
+    if(MODO_PADRE){
+      firma = {nombre: $('#buzonNombre').value.trim(), parentesco: $('#buzonParentesco').value};
+      if(firma.nombre.length < 3){ $('#buzonRecado').innerHTML = '<div class="recado mal">Escriba su nombre completo.</div>'; $('#buzonNombre').focus(); return; }
+      if(!firma.parentesco){ $('#buzonRecado').innerHTML = '<div class="recado mal">Elija su parentesco con el alumno.</div>'; $('#buzonParentesco').focus(); return; }
+      try { localStorage.setItem('cbta291_tutor_firma', JSON.stringify(firma)); } catch(_) {}
+    }
     if(mensaje.length < 5){
       $('#buzonRecado').innerHTML = '<div class="recado mal">Escribe tu mensaje antes de enviarlo.</div>'; tx.focus(); return;
     }
     const b = $('#buzonEnviar'); b.disabled = true; b.textContent = 'Enviando…';
     try{
-      const r = await llamar('portal-alumno', {accion:'buzon_enviar', token:sesion.token,
+      const r = await llamar('portal-alumno', {accion:'buzon_enviar', token:sesion.token, ...firma,
         tipo:buzonTipo, mensaje});
       if(!r.ok) throw new Error(r.error || 'No se pudo enviar.');
       buzonTipo = 'SUGERENCIA';
@@ -3294,7 +3344,139 @@ function verClave(){
    ARRANQUE: si hay sesión guardada, se retoma sin volver a pedir la clave
    ========================================================================== */
 
+/* ---- Modo papá: arranque, hijos y ajustes --------------------------------- */
+async function llamarPadres(accion, extra = {}){
+  try { return await llamar('portal-padres', {accion, token: padre.token, ...extra}); }
+  catch(_) { return {ok:false, red:true, error:'Sin conexión. Revisa tu internet.'}; }
+}
+const hijoActual = () => padre.hijos.find(h => h.id === padre.hijoId);
+
+function pintarBarraPadre(){
+  const h = hijoActual(); if(!h) return;
+  $('#barraPadre').innerHTML = `<span class="tx">Viendo como mamá, papá o tutor de <b>${escapar(h.primer_nombre)}</b>
+    <small>Solo consulta${padre.hijos.length > 1 ? ' · toca para cambiar de hijo' : ''}</small></span><span class="ir">Opciones</span>`;
+  const s = document.querySelector('.lateral-cabeza .s'); if(s) s.textContent = 'Portal de padres y tutores';
+}
+
+async function arranquePadre(){
+  const r = await llamarPadres('sesion');
+  if(!r.ok){
+    if(r.red || /servidor/.test(r.error || '')){
+      $('#portal').classList.add('vivo');
+      $('#vista').innerHTML = `<div class="recado mal">${escapar(r.error || 'Sin conexión.')} <button class="boton tenue chico" onclick="location.reload()">Reintentar</button></div>`;
+      return;
+    }
+    if(/vinculado/.test(r.error || '')){
+      try { localStorage.removeItem('cbta291_tutor'); } catch(_) {}
+      location.replace('padres.html'); return;
+    }
+    $('#portal').classList.add('vivo');
+    $('#vista').innerHTML = `<div class="recado mal">${escapar(r.error || 'No se pudo abrir el portal.')} <button class="boton tenue chico" onclick="location.reload()">Reintentar</button></div>`;
+    return;
+  }
+  padre.hijos = (r.hijos || []).filter(h => !h.baja);
+  padre.prefs = r.prefs || {};
+  if(!padre.hijos.length){ location.replace('padres.html'); return; }
+  const q = new URLSearchParams(location.search);
+  const pedido = Number(q.get('a')), guardadoHijo = Number(localStorage.getItem('cbta291_hijo'));
+  padre.hijoId = [pedido, guardadoHijo].find(id => padre.hijos.some(h => h.id === id)) || padre.hijos[0].id;
+  try { localStorage.setItem('cbta291_hijo', String(padre.hijoId)); } catch(_) {}
+  sesion.token = 'padre';
+  sesion.alumno = {nombre: hijoActual().nombre};
+  Object.assign(TITULOS, {datos:'Datos del alumno', reportes:'Reportes'});
+  pintarBarraPadre();
+  $('#barraPadre').addEventListener('click', opcionesPadre);
+  // «Cerrar sesión» del menú lateral se vuelve «Mis hijos y ajustes»
+  const viejo = $('#btnSalir'), nuevo = viejo.cloneNode(true);
+  nuevo.textContent = 'Mis hijos y ajustes'; viejo.replaceWith(nuevo);
+  nuevo.addEventListener('click', opcionesPadre);
+  abrirPortal();
+}
+
+function cambiarHijo(id){
+  if(id === padre.hijoId) return;
+  padre.hijoId = id;
+  try { localStorage.setItem('cbta291_hijo', String(id)); } catch(_) {}
+  cache = {};
+  cuentas.avisos = cuentas.reportes = cuentas.documentos = 0;
+  sesion.alumno = {nombre: hijoActual().nombre};
+  $('#yoNombre').textContent = sesion.alumno.nombre;
+  ponerAvatar(null, sesion.alumno.nombre);
+  pintarBarraPadre();
+  actualizarPendientes();
+  irA('inicio');
+}
+
+// En «Datos del alumno» y «Documentos» no se puede cambiar nada
+function soloLectura(vista){
+  const v = $('#vista'); if(!v) return;
+  if(vista === 'datos'){
+    v.querySelectorAll('input, select, textarea').forEach(el => { el.disabled = true; });
+    ['#btnContacto', '#btnFamilia', '#btnSalud'].forEach(s => v.querySelector(s)?.remove());
+    v.insertAdjacentHTML('afterbegin', '<p class="solo-lectura">Solo consulta. Si algún dato está mal, el alumno puede corregirlo en su portal o en Control Escolar.</p>');
+  }
+  if(vista === 'documentos'){
+    v.querySelectorAll('.archivoDoc').forEach(el => {
+      const lab = el.previousElementSibling, nota = el.nextElementSibling;
+      if(lab && lab.tagName === 'LABEL') lab.remove();
+      if(nota && nota.tagName === 'P') nota.remove();
+      el.remove();
+    });
+    v.querySelectorAll('.quitarDoc').forEach(el => el.remove());
+    v.querySelectorAll('.verDoc').forEach(el => { el.textContent = 'Ver documento'; });
+    const r = v.querySelector('.recado');
+    if(r && /Súbelo|Te falta/.test(r.textContent)) r.textContent = r.textContent.replace(/Te falta/, 'Le falta').replace(/ ?Súbelos? desde aquí\./, ' El alumno los sube desde su portal.').replace(/ te (fue|fueron) devuelto/, ' $1 devuelto');
+  }
+}
+
+const PREFS_PADRE = [['entradas', 'Llegadas y retardos'], ['faltas', 'Faltas (a las 11:00 a. m.)'],
+  ['pases', 'Pases de salida y justificaciones'], ['resumen', 'Resumen del viernes'], ['avisos', 'Avisos de la escuela']];
+
+function opcionesPadre(){
+  const h = hijoActual();
+  const hoja = abrirHoja(`
+    <div class="cab"><h3>Mis hijos y ajustes</h3><button class="listo" data-cerrar>Listo</button></div>
+    <div class="etiqueta-seccion">Mis hijos</div>
+    <div class="lista">
+      ${padre.hijos.map(x => `<button class="fila" data-hijo="${x.id}"><span class="tx"><b>${escapar(x.nombre)}</b><small>${escapar([x.grupo, x.turno].filter(Boolean).join(' · '))}</small></span>
+        ${x.id === padre.hijoId ? '<span style="color:var(--verde);font-weight:700">✓</span>' : SVG_CHEV}</button>`).join('')}
+      <a class="fila" href="padres.html?agregar=1" style="text-decoration:none;color:inherit"><span class="tx"><b style="color:var(--verde)">Agregar otro hijo</b><small>Con la tirita o el código de la escuela</small></span>${SVG_CHEV}</a>
+    </div>
+    <div class="etiqueta-seccion">Avisos que recibo en este celular</div>
+    <div class="lista">
+      <button class="fila" id="opNotif"><span class="tx"><b>Activar o revisar notificaciones</b></span>${SVG_CHEV}</button>
+      ${PREFS_PADRE.map(([k, l]) => `<label class="fila" for="pp_${k}" style="cursor:pointer"><span class="tx"><b style="font-weight:400">${l}</b></span>
+        <input type="checkbox" class="interruptor" role="switch" id="pp_${k}" data-pref="${k}" ${padre.prefs[k] !== false ? 'checked' : ''}></label>`).join('')}
+    </div>
+    <div id="opRecado"></div>
+    <div class="lista" style="margin-top:18px">
+      <button class="fila" id="opDesvincular" style="justify-content:center;color:#FF3B30;font-weight:500">Desvincular este celular de ${escapar(h ? h.primer_nombre : '')}</button>
+      <a class="fila" href="index.html?alumno=1" style="justify-content:center;text-decoration:none;color:inherit">Soy alumno: entrar con mi matrícula</a>
+    </div>
+    <p class="pie-nota">Si cambia de celular, pida un código nuevo en la Subdirección Académica.</p>`, 'Mis hijos y ajustes');
+  hoja.querySelectorAll('[data-hijo]').forEach(b => b.addEventListener('click', () => { cerrarHoja(); cambiarHijo(Number(b.dataset.hijo)); }));
+  hoja.querySelector('#opNotif').addEventListener('click', () => abrirNotificaciones());
+  hoja.querySelectorAll('[data-pref]').forEach(c => c.addEventListener('change', async () => {
+    padre.prefs[c.dataset.pref] = c.checked;
+    const r = await llamarPadres('prefs', {prefs: padre.prefs});
+    if(!r.ok){ c.checked = !c.checked; padre.prefs[c.dataset.pref] = c.checked;
+      hoja.querySelector('#opRecado').innerHTML = `<div class="recado mal">${escapar(r.error || 'No se pudo guardar.')}</div>`; }
+  }));
+  hoja.querySelector('#opDesvincular').addEventListener('click', async () => {
+    if(!h || !confirm(`¿Desvincular este celular de ${h.primer_nombre}? Dejará de ver su información y de recibir sus avisos.`)) return;
+    const r = await llamarPadres('desvincular', {alumno_id: h.id});
+    if(!r.ok){ hoja.querySelector('#opRecado').innerHTML = `<div class="recado mal">${escapar(r.error || 'No se pudo desvincular.')}</div>`; return; }
+    if(!r.quedan){
+      try { const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription(); if(sub) await sub.unsubscribe(); } catch(_) {}
+      try { localStorage.removeItem('cbta291_tutor'); localStorage.removeItem('cbta291_hijo'); } catch(_) {}
+      location.replace('padres.html'); return;
+    }
+    location.replace('index.html');
+  });
+}
+
 (async function(){
+  if(MODO_PADRE){ await arranquePadre(); return; }
   const t = bolsa.lee('cbta291_token');
   const a = bolsa.lee('cbta291_alumno');
   if(!t || !a) return;

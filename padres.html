@@ -124,11 +124,18 @@ h2.titulo{font-size:28px;font-weight:700;letter-spacing:-.02em}
 .interruptor input:checked+span::after{transform:translateX(20px)}
 .interruptor input:focus-visible+span{outline:2px solid var(--verde);outline-offset:2px}
 .rojo{color:var(--mal-tinta)}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--relleno);border-radius:10px;padding:2px}
+.seg button{padding:7px 4px;font-size:14px;border-radius:8px;color:var(--texto)}
+.seg button[aria-selected="true"]{background:var(--capa);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.fila.sub .tx b{font-size:14px;color:var(--suave)}
+.celdas{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin-top:12px}
+.celdas div{background:var(--fondo);border-radius:12px;padding:10px 4px;text-align:center}
+.celdas span{display:block;font-size:12px;color:var(--suave)}.celdas b{display:block;font-size:22px;font-weight:700}
 
 /* Pestañas */
 .pestanas{position:fixed;left:0;right:0;bottom:0;background:var(--capa);border-top:.5px solid var(--linea);
   display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px 4px calc(8px + env(safe-area-inset-bottom));z-index:5}
-.pestanas button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--tenue);position:relative;padding:4px 0}
+.pestanas button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;letter-spacing:-.01em;color:var(--tenue);position:relative;padding:4px 0}
 .pestanas button[aria-current="page"]{color:var(--verde);font-weight:600}
 .globo{position:absolute;top:0;left:calc(50% + 6px);min-width:18px;height:18px;border-radius:9px;background:#E5372B;color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px}
 
@@ -192,7 +199,7 @@ h2.titulo{font-size:28px;font-weight:700;letter-spacing:-.02em}
   <nav class="pestanas" aria-label="Secciones">
     <button data-v="inicio" aria-current="page"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/></svg>Inicio</button>
     <button data-v="asistencia"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Asistencia</button>
-    <button data-v="avance"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 19V11M12 19V5M19 19v-6"/></svg>Avance</button>
+    <button data-v="avance"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 19V11M12 19V5M19 19v-6"/></svg>Calificaciones</button>
     <button data-v="avisos"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 8a6 6 0 0112 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 004 0"/></svg>Avisos<span class="globo" id="globoAvisos" hidden></span></button>
     <button data-v="mas"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>Más</button>
   </nav>
@@ -298,7 +305,7 @@ $('#codigo').addEventListener('input', e => {
 });
 $('#codigo').addEventListener('keydown', e => { if(e.key === 'Enter') revisarCodigo(); });
 $('#btnContinuar').addEventListener('click', () => revisarCodigo());
-$('#btnCancelarEntrada').addEventListener('click', () => mostrarApp());
+$('#btnCancelarEntrada').addEventListener('click', () => location.replace('index.html'));
 
 function mostrarEntrada(mensaje, agregando = false){
   $('#app').hidden = true; $('#entrada').hidden = false;
@@ -482,8 +489,17 @@ function elegirHijo(id){
   pintarHijo(); irA(vistaActual);
 }
 
+/* Ya vinculado: el papá ve el mismo portal del alumno (index.html en modo
+   papá, solo consulta). Esta página queda para escanear o escribir el código. */
 function mostrarApp(vista){
   if(!hijos.length){ mostrarEntrada(); return; }
+  const q = new URLSearchParams();
+  const ir = vista === 'avance' ? 'calificaciones' : vista;
+  if(ir && ir !== 'inicio' && ir !== 'mas') q.set('ir', ir);
+  if(hijoId) q.set('a', hijoId);
+  try { sessionStorage.removeItem('cbta291_soy_alumno'); } catch(_) {}
+  location.replace('index.html' + (q.toString() ? '?' + q : ''));
+  return;
   $('#entrada').hidden = true; $('#app').hidden = false;
   pintarHijo();
   irA(vista || vistaActual || 'inicio');
@@ -564,6 +580,57 @@ function cuentaMes(asis, mes){
   return c;
 }
 
+/* ---- Calificaciones oficiales (mismas reglas que el portal del alumno) ---- */
+const CAMPOS_CALIF = [['p1', 'P1', 'Parcial 1'], ['p2', 'P2', 'Parcial 2'], ['p3', 'P3', 'Parcial 3'], ['calificacion_final', 'Final', 'Final']];
+let califCampo = null;
+function textoCalif(c, campo){
+  if(campo === 'calificacion_final') return c.final_txt || c.p3_txt || c.p2_txt || c.p1_txt || null;
+  return c[campo + '_txt'] || null;
+}
+function valorCalif(x, campo){
+  const v = x[campo];
+  if(v !== null && v !== undefined && v !== '') return Number(v);
+  return textoCalif(x, campo);
+}
+function notaC(c, campo){
+  const v = c[campo];
+  if(v !== null && v !== undefined && v !== ''){
+    const n = Math.round(Number(v) * 100) / 100;
+    return Number.isInteger(n * 10) ? n.toFixed(1) : n.toFixed(2);
+  }
+  return esc(textoCalif(c, campo) ?? '—');
+}
+function claseNota(v){
+  if(v === null || v === undefined) return 's-gris';
+  if(typeof v === 'string') return v.toUpperCase() === 'AC' ? 's-ok' : 's-gris';
+  return v < 6 ? 's-mal' : v < 7 ? 's-ojo' : 's-ok';
+}
+const cuentanPromedio = lista => lista.filter(c => !c.es_submodulo);
+const cmpTxt = (a, b) => String(a ?? '').localeCompare(String(b ?? ''), 'es', {sensitivity:'base'});
+function ordenarBoleta(filas){
+  const ids = new Set(filas.map(f => f.materia_id));
+  const subs = new Map(), resto = [];
+  filas.forEach(f => {
+    if(f.es_submodulo && ids.has(f.modulo_id)){ if(!subs.has(f.modulo_id)) subs.set(f.modulo_id, []); subs.get(f.modulo_id).push(f); }
+    else resto.push(f);
+  });
+  const salida = [];
+  resto.sort((a, b) => cmpTxt(a.materia, b.materia)).forEach(f => {
+    salida.push(f); (subs.get(f.materia_id) || []).sort((a, b) => cmpTxt(a.materia, b.materia)).forEach(x => salida.push(x));
+  });
+  return salida;
+}
+// Último parcial que ya tiene alguna calificación
+function campoActual(c){
+  let k = 'calificacion_final';
+  for(const [x] of CAMPOS_CALIF.slice(0, 3)) if(c.some(m => valorCalif(m, x) !== null)) k = x;
+  return k;
+}
+function promedioDe(c, campo){
+  const nums = cuentanPromedio(c).map(x => valorCalif(x, campo)).filter(v => typeof v === 'number');
+  return {prom: nums.length ? (nums.reduce((s, v) => s + v, 0) / nums.length).toFixed(1) : '—', rep: nums.filter(v => v < 6).length};
+}
+
 const sinEvaluar = p => p.final === null || p.final === undefined || p.nivel === 'NO EVALUADO';
 const parcialActual = m => [...m.parciales].reverse().find(p => !sinEvaluar(p)) || m.parciales[0];
 const nivelTexto = n => n ? n.charAt(0) + n.slice(1).toLowerCase() : '';
@@ -581,6 +648,7 @@ async function verInicio(){
     <div><div class="etq">${esc(mesNombre)}</div><div class="cifras" id="iMes">
       <div><b>—</b><small>Asistencias</small></div><div><b>—</b><small>Retardos</small></div><div><b>—</b><small>Faltas</small></div></div></div>
     <div id="iNotif"></div>
+    <div id="iCalif"></div>
     <div><div class="etq">Avance del parcial · no oficial <button type="button" data-ir="avance">Ver todo</button></div>
       <div class="lista" id="iAvance"><div class="cargando">Cargando…</div></div></div>
     <div><div class="etq">Pendientes</div><div class="lista" id="iPend"><div class="cargando">Cargando…</div></div></div>`;
@@ -597,6 +665,23 @@ async function verInicio(){
     $('#iMes').innerHTML = `<div><b style="color:var(--ok-tinta)">${c.ASISTENCIA}</b><small>Asistencias</small></div>
       <div><b style="color:var(--ojo-tinta)">${c.RETARDO}</b><small>Retardos</small></div>
       <div><b style="color:var(--mal-tinta)">${c.FALTA}</b><small>Faltas${c.JUSTIFICADA ? ` · ${c.JUSTIFICADA} just.` : ''}</small></div>`;
+  });
+
+  traer('calificaciones').then(r => {
+    if(!sigueEn('inicio', id) || !r.ok) return;
+    const c = r.calificaciones || [];
+    let html = '';
+    if(r.en_captura) html = `<div class="fila"><span class="tx"><b>Calificaciones en captura</b><small>${esc(r.mensaje)}</small></span></div>`;
+    else if(c.length){
+      const k = campoActual(c), {prom, rep} = promedioDe(c, k);
+      const nombre = CAMPOS_CALIF.find(x => x[0] === k)[2];
+      html = `<button class="fila" data-ir="avance"><span class="tx"><b>Promedio · ${esc(nombre)}: ${esc(prom)}</b>
+        <small>${rep ? `${rep} materia${rep === 1 ? '' : 's'} reprobada${rep === 1 ? '' : 's'}` : 'Ninguna materia reprobada'}</small></span>
+        <span class="sello ${rep ? 's-mal' : 's-ok'}">${rep ? rep + ' reprobada' + (rep === 1 ? '' : 's') : 'Bien'}</span>${CHEV}</button>`;
+    }
+    if(!html) return;
+    $('#iCalif').innerHTML = `<div class="etq">Calificaciones oficiales</div><div class="lista">${html}</div>`;
+    $$('#iCalif [data-ir]').forEach(b => b.addEventListener('click', () => irA('avance')));
   });
 
   traer('avance').then(r => {
@@ -709,20 +794,80 @@ function pintarAsistencia(r, meses){
    ========================================================================== */
 async function verAvance(){
   const id = hijoId;
-  $('#vista').innerHTML = '<h2 class="titulo">Avance</h2><div class="cargando">Consultando las hojas de los profesores…</div>';
+  $('#vista').innerHTML = '<h2 class="titulo">Calificaciones</h2><div id="cOficial"><div class="cargando">Cargando…</div></div><div id="cAvance"><div class="cargando">Consultando las hojas de los profesores…</div></div>';
+  traer('calificaciones').then(r => { if(sigueEn('avance', id)) pintarOficiales(r); });
   const r = await traer('avance');
   if(!sigueEn('avance', id)) return;
   const m = r.ok ? (r.materias || []) : [];
-  $('#vista').innerHTML = `<h2 class="titulo">Avance</h2>
+  $('#cAvance').innerHTML = `<div class="etq">Avance del parcial · no oficial</div>
     ${m.length ? `<div class="lista">${m.map((x, i) => {
       const p = parcialActual(x);
       return `<button class="fila" data-av="${i}"><span class="tx"><b>${esc(x.materia)}</b>
         <small>${esc(x.docente || '')} · Parcial ${p.parcial}${p.nivel && !sinEvaluar(p) ? ' · ' + esc(nivelTexto(p.nivel)) : ''}${p.lugar && !sinEvaluar(p) ? ` · lugar ${p.lugar} de ${p.de}` : ''}</small></span>
         ${sinEvaluar(p) ? selloNota(null) : selloNota(p.final)}${CHEV}</button>`;
     }).join('')}</div>` : '<div class="tarjeta vacio">Todavía no hay avance de ningún profesor.</div>'}
-    <p class="pie">No es la calificación oficial. Es lo que lleva cada profesor en su registro durante el parcial, sobre 100 puntos;
-      lo que todavía no se aplica cuenta como 0. La calificación oficial es la que se captura al cierre de cada parcial.</p>`;
-  $$('#vista [data-av]').forEach(b => b.addEventListener('click', () => detalleAvance(m[Number(b.dataset.av)])));
+    <p class="pie" style="margin-top:8px">No es la calificación oficial. Es lo que lleva cada profesor en su registro durante el parcial, sobre 100 puntos;
+      lo que todavía no se aplica cuenta como 0. La oficial es la de arriba, que se captura al cierre de cada parcial.</p>`;
+  $$('#cAvance [data-av]').forEach(b => b.addEventListener('click', () => detalleAvance(m[Number(b.dataset.av)])));
+}
+
+function pintarOficiales(r){
+  const caja = $('#cOficial'); if(!caja) return;
+  if(!r.ok){ caja.innerHTML = `<div class="recado mal">${esc(r.error || 'No se pudieron consultar las calificaciones.')}</div>`; return; }
+  const c = r.calificaciones || [];
+  if(r.en_captura || !c.length){
+    caja.innerHTML = `<div class="etq">Calificaciones oficiales</div><div class="tarjeta vacio">
+      <b style="display:block;color:var(--texto);margin-bottom:4px">${r.en_captura ? 'Calificaciones en captura' : 'Todavía no hay calificaciones'}</b>
+      ${esc(r.en_captura ? r.mensaje : 'Aún no hay calificaciones capturadas para este periodo.')}</div>`;
+    return;
+  }
+  if(!califCampo || !CAMPOS_CALIF.some(x => x[0] === califCampo)) califCampo = campoActual(c);
+  const campo = califCampo;
+  const filas = ordenarBoleta(c);
+  const conModulo = new Set(filas.filter(x => x.es_submodulo && filas.some(y => y.materia_id === x.modulo_id)).map(x => x.id));
+  const {prom, rep} = promedioDe(c, campo);
+  const nombreCampo = CAMPOS_CALIF.find(x => x[0] === campo)[2];
+  caja.innerHTML = `
+    <div class="etq">Calificaciones oficiales</div>
+    <div class="seg" role="tablist" aria-label="Parcial" style="margin-bottom:10px">
+      ${CAMPOS_CALIF.map(([k, l]) => `<button role="tab" data-campo="${k}" aria-selected="${k === campo}">${l}</button>`).join('')}
+    </div>
+    <div class="tarjeta" style="display:flex;align-items:center;gap:16px;margin-bottom:10px">
+      <div style="flex:1"><small style="display:block;font-size:13px;color:var(--suave);font-weight:600">Promedio · ${esc(nombreCampo)}</small>
+        <b style="display:block;font-size:38px;font-weight:700;letter-spacing:-.04em;line-height:1.1">${esc(prom)}</b>
+        <small style="display:block;font-size:13px;color:var(--suave)">${esc(c[0].periodo || '')}${c[0].grupo ? ' · grupo ' + esc(c[0].grupo) : ''}</small></div>
+      <div style="text-align:right"><small style="display:block;font-size:13px;color:var(--suave)">Reprobadas</small>
+        <b style="display:block;font-size:26px;font-weight:700;color:${rep ? 'var(--mal-tinta)' : 'var(--ok-tinta)'}">${rep}</b></div>
+    </div>
+    <div class="lista">${filas.map((x, i) => {
+      const v = valorCalif(x, campo), sub = conModulo.has(x.id);
+      return `<button class="fila${sub ? ' sub' : ''}" data-i="${i}"><span class="tx"><b>${sub ? '↳ ' : ''}${esc(x.materia)}</b>
+        <small>${x.es_modulo ? 'Módulo · ' : sub ? 'Submódulo · ' : ''}${esc(x.docente || 'Sin docente')}</small></span>
+        <span class="sello ${claseNota(v)}" style="font-size:14px">${notaC(x, campo)}</span>${CHEV}</button>`;
+    }).join('')}</div>
+    <p class="pie" style="margin-top:8px">Son las calificaciones oficiales capturadas por la escuela. Toca una materia para ver todos sus parciales.
+      Los módulos valen el promedio de sus submódulos y las materias con letra (AC) no entran al promedio.</p>`;
+  caja.querySelectorAll('[data-campo]').forEach(b => b.addEventListener('click', () => { califCampo = b.dataset.campo; pintarOficiales(r); }));
+  caja.querySelectorAll('[data-i]').forEach(b => b.addEventListener('click', () => detalleMateria(filas[Number(b.dataset.i)], conModulo.has(filas[Number(b.dataset.i)].id))));
+}
+
+function detalleMateria(x, esSub){
+  const ext = x.ext2 ?? x.ext1;
+  const fin = valorCalif(x, 'calificacion_final');
+  const celdas = [['P1', 'p1'], ['P2', 'p2'], ['P3', 'p3']].map(([l, k]) => [l, notaC(x, k), claseNota(valorCalif(x, k))]);
+  if(ext !== null && ext !== undefined) celdas.push(['Extra', Number(ext).toFixed(1), claseNota(Number(ext))]);
+  celdas.push(['Final', notaC(x, 'calificacion_final'), claseNota(fin)]);
+  const tinta = k => ({'s-ok':'var(--ok-tinta)', 's-ojo':'var(--ojo-tinta)', 's-mal':'var(--mal-tinta)', 's-gris':'var(--suave)'})[k];
+  const h = hijo();
+  const consejo = typeof fin === 'string' && fin.toUpperCase() === 'AC' ? 'Acreditada: esta materia no lleva calificación numérica y no cuenta en el promedio.'
+    : esSub ? 'Es un submódulo: su calificación forma parte del promedio de su módulo.'
+    : typeof fin === 'number' && fin < 6 ? `${h.primer_nombre} va por debajo de 6 en esta materia. Conviene platicar con su profesor para ver cómo puede recuperarse.`
+    : typeof fin === 'number' && fin < 7 ? 'Va al límite. Un poco más de esfuerzo en el siguiente parcial le da margen.'
+    : typeof fin === 'number' ? 'Va bien en esta materia.' : 'Todavía no hay calificación final.';
+  abrirHoja(`<h3>${esc(x.materia)}</h3><p class="sub">${esc(x.docente || 'Sin docente asignado')}</p>
+    <div class="celdas">${celdas.map(([l, v, k]) => `<div><span>${l}</span><b style="color:${tinta(k)}">${v}</b></div>`).join('')}</div>
+    <div class="tarjeta" style="background:var(--fondo);margin-top:12px;font-size:14.5px;line-height:1.45">${esc(consejo)}</div>
+    <button class="secundario" type="button" data-cerrar>Listo</button>`);
 }
 
 function detalleAvance(m, parcial){
@@ -976,6 +1121,7 @@ async function verMas(){
     if(!token && !c) return;      // lo desvincularon: ya se mostró la entrada con el motivo
   }
   if(a && hijos.some(h => h.id === a)) { hijoId = a; guardado.pon('cbta291_hijo', String(a)); }
+  if(q.get('agregar') === '1' && hijos.length){ mostrarEntrada('', true); return; }
   if(c){
     // Llegó desde el QR de una tirita
     mostrarEntrada('', hijos.length > 0);
