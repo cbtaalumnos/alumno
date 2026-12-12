@@ -3,6 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <script>
+/* Celular de un papá o tutor (vinculado con su tirita): se abre su portal.
+   «?alumno=1» (el botón «Alumno» de padres.html) lo evita en esta pestaña. */
+try{var s0=sessionStorage,l0=localStorage,q0=location.search;
+if(/[?&]alumno=1/.test(q0))s0.setItem('cbta291_soy_alumno','1');
+if(l0.getItem('cbta291_tutor')&&!s0.getItem('cbta291_soy_alumno')&&!(s0.getItem('cbta291_token')||l0.getItem('cbta291_token')))
+location.replace('padres.html');}catch(e){}
 /* Si hay una sesión guardada, no se muestra la pantalla de acceso mientras se retoma */
 try{var s=sessionStorage,l=localStorage;
 if((s.getItem('cbta291_token')||l.getItem('cbta291_token'))&&(s.getItem('cbta291_alumno')||l.getItem('cbta291_alumno')))
@@ -560,6 +566,8 @@ table.datos tbody tr:hover{background:transparent}
 .segmentado{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--relleno);border-radius:9px;padding:2px;margin-bottom:14px}
 .segmentado button{border:none;background:transparent;border-radius:7px;padding:7px 4px;font-size:14px;font-weight:500;color:var(--texto);cursor:pointer}
 .segmentado button[aria-selected="true"]{background:var(--capa);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.acceso-tipo span,.acceso-tipo a{border-radius:7px;padding:7px 4px;font-size:14px;text-align:center;text-decoration:none;color:var(--texto)}
+.acceso-tipo span{background:var(--capa);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.14)}
 @media (prefers-color-scheme:dark){.segmentado button[aria-selected="true"]{background:#636366}}
 .etiqueta-seccion{font-size:13px;color:var(--texto-suave);text-transform:uppercase;letter-spacing:.02em;margin:22px 16px 7px}
 .pie-nota{font-size:13px;color:var(--texto-suave);margin:8px 16px 0;line-height:1.45;max-width:70ch}
@@ -741,6 +749,10 @@ body[data-vista="deseos"] #tituloGrande{display:none}
   <div class="acceso-forma">
     <!-- Entrar -->
     <div class="acceso-caja" id="cajaEntrar">
+      <nav class="segmentado acceso-tipo" aria-label="Tipo de acceso">
+        <span aria-current="page">Alumno</span>
+        <a href="padres.html">Mamá, papá o tutor</a>
+      </nav>
       <div class="grupo-campos">
         <div class="campo">
           <label for="inMatricula">Matrícula</label>

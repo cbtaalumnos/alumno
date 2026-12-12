@@ -467,6 +467,7 @@ table.datos input.celda{border-radius:6px}
       <button data-vista="avisos"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></span> Avisos</button>
       <button data-vista="buzon"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 6.5 12 13l8.5-6.5"/></svg></span> Buzón</button>
       <button data-vista="deseos"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.4.8-4.7 4.5 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.5 6.4-.8z"/></svg></span> Deseos 2027</button>
+      <button data-vista="padres"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="7" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M2.5 20c0-3.3 2.5-5.5 5.5-5.5s5.5 2.2 5.5 5.5"/><path d="M14 20c0-2.5 1.4-4.3 3-4.3s3.5 1.8 3.5 4.3"/></svg></span> Padres y tutores</button>
       <button data-vista="notificaciones"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></span> Notificaciones</button>
       <button data-vista="apariencia"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></span> Apariencia</button>
 
@@ -919,7 +920,7 @@ const TITULOS = {
   tablero:'Tablero', alumnos:'Alumnos', uso:'Uso del portal', documentos:'Documentos',
   reportes:'Reportes', asignaciones:'Materias por grupo',
   horarios:'Horarios', grupos:'Grupos', materias:'Materias', docentes:'Docentes', modulos:'Módulos y submódulos',
-  carreras:'Carreras', periodos:'Periodos', avisos:'Avisos', buzon:'Buzón de quejas y sugerencias', deseos:'Deseos 2027', vinculados:'Docentes vinculados', usuarios:'Usuarios del panel', notificaciones:'Notificaciones al alumno', apariencia:'Apariencia del portal',
+  carreras:'Carreras', periodos:'Periodos', avisos:'Avisos', buzon:'Buzón de quejas y sugerencias', deseos:'Deseos 2027', padres:'Padres y tutores', vinculados:'Docentes vinculados', usuarios:'Usuarios del panel', notificaciones:'Notificaciones al alumno', apariencia:'Apariencia del portal',
   importar:'Importar Excel', asistencia:'Asistencia', respaldo:'Respaldo de datos',
   cierre:'Cierre de ciclo', clave:'Mi contraseña'
 };
@@ -971,6 +972,7 @@ async function irA(vista){
     else if(vista==='notificaciones') await verNotificaciones();
     else if(vista==='buzon')          await verBuzon();
     else if(vista==='deseos')         await verDeseosAdmin();
+    else if(vista==='padres')         await verPadres();
     else if(vista==='vinculados')     await verVinculados();
     else if(vista==='usuarios')       await verUsuarios();
     else if(vista==='apariencia')     await verApariencia();
@@ -1889,11 +1891,12 @@ const CATALOGOS = {
   avisos:{
     singular:'aviso', orden:'fecha_publica', asc:false,
     // Sin "archivo": traerlo aquí haría pesada la lista de avisos
-    columnas:'id,titulo,contenido,tipo,enlace,dirigido_grupo_id,dirigido_semestre,'
+    columnas:'id,titulo,contenido,tipo,enlace,para,dirigido_grupo_id,dirigido_semestre,'
             +'dirigido_carrera_id,fecha_publica,fecha_expira,publicado,'
             +'tipo_archivo,nombre_archivo,peso_kb',
     campos:[
       {c:'titulo', r:'Título', req:true, ancho:'completo'},
+      {c:'para', r:'Para', tipo:'select', opciones:[['ALUMNOS','Alumnos'],['PADRES','Padres y tutores'],['AMBOS','Alumnos y padres']]},
       {c:'contenido', r:'Contenido', tipo:'texto', req:true, ancho:'completo'},
       {c:'tipo', r:'Tipo', tipo:'select', opciones:['GENERAL','URGENTE','ACADEMICO','ADMINISTRATIVO']},
       {c:'enlace', r:'Enlace a documento (opcional)', ancho:'completo'},
@@ -1904,7 +1907,7 @@ const CATALOGOS = {
       {c:'fecha_expira', r:'Deja de mostrarse el', tipo:'date'},
       {c:'publicado', r:'Publicado', tipo:'bool'}
     ],
-    nota:'Si no eliges grupo, semestre ni carrera, el aviso lo verán todos los alumnos. Puedes acompañarlo con una imagen o un PDF.'
+    nota:'Si no eliges grupo, semestre ni carrera, el aviso lo verán todos los alumnos (o los padres de todos). «Padres y tutores» lo ven solo los celulares de padres vinculados. Puedes acompañarlo con una imagen o un PDF.'
   }
 };
 
@@ -1926,6 +1929,10 @@ function celdaValor(campo, fila){
     return escapar(etiquetaRef(campo.tabla, v));
   }
   if(campo.tipo==='date') return v ? fecha(v) : '—';
+  if(campo.tipo==='select' && campo.opciones.some(Array.isArray)){
+    const o = campo.opciones.find(x => Array.isArray(x) && x[0] === v);
+    return escapar(o ? o[1] : (v ?? '—'));
+  }
   if(campo.tipo==='texto') return escapar(String(v ?? '').slice(0,70) + (String(v??'').length>70?'…':''));
   return escapar(v ?? '—');
 }
@@ -2094,7 +2101,9 @@ async function verLecturasAviso(id){
       <div><b>${faltan.length}</b><small>no lo han visto</small></div>
       <div><b>${l.destinatarios ? Math.round(vieron.length * 100 / l.destinatarios) : 0}%</b><small>de ${l.destinatarios} alumnos a los que va dirigido</small></div>
     </div>
-    ${sinCuenta ? `<p style="font-size:12.5px;color:var(--texto-suave);margin:-4px 0 10px">De los que faltan, ${sinCuenta} nunca han entrado al portal.</p>` : ''}
+    ${sinCuenta && l.para !== 'PADRES' ? `<p style="font-size:12.5px;color:var(--texto-suave);margin:-4px 0 10px">De los que faltan, ${sinCuenta} nunca han entrado al portal.</p>` : ''}
+    ${l.padres ? `<div class="recado info" style="margin:0 0 12px">Padres y tutores: <b>${l.padres.vieron}</b> de ${l.padres.celulares} celulares vinculados lo abrieron
+      (${l.padres.alumnos_con_padres} alumnos de este aviso tienen papá o mamá vinculado).${l.para === 'PADRES' ? ' Este aviso es solo para padres: los alumnos no lo ven, así que la lista de abajo no aplica.' : ''}</div>` : ''}
     <div class="lect-seg">
       <button data-m="vieron">Lo vieron (${vieron.length})</button>
       <button data-m="faltan">No lo han visto (${faltan.length})</button>
@@ -2126,8 +2135,8 @@ function campoHTML(campo, valor){
     control = `<select id="${id}"><option value="true"${valor?' selected':''}>Sí</option>
                <option value="false"${!valor?' selected':''}>No</option></select>`;
   } else if(campo.tipo === 'select'){
-    control = `<select id="${id}">${campo.opciones.map(o =>
-      `<option value="${escapar(o)}"${String(valor)===o?' selected':''}>${escapar(o)}</option>`).join('')}</select>`;
+    control = `<select id="${id}">${campo.opciones.map(o => { const [v, l] = Array.isArray(o) ? o : [o, o];
+      return `<option value="${escapar(v)}"${String(valor)===v?' selected':''}>${escapar(l)}</option>`; }).join('')}</select>`;
   } else if(campo.tipo === 'ref'){
     const items = (lookups[campo.tabla]||[]);
     control = `<select id="${id}">
@@ -2839,7 +2848,9 @@ async function verFicha(id){
       <button data-t="c">Calificaciones</button>
       <button data-t="a">Asistencia</button>
       <button data-t="d">Documentos</button>
+      <button data-t="p">Padres</button>
     </div>
+    <div id="ft_p" class="oculto"><div class="cargando">Cargando…</div></div>
 
     <div id="ft_g">
       ${bloque('Escolares', `
@@ -3003,13 +3014,206 @@ async function verFicha(id){
   $('#tabsFicha').addEventListener('click', e => {
     const b = e.target.closest('button[data-t]'); if(!b) return;
     $$('#tabsFicha button').forEach(x => x.classList.toggle('activo', x===b));
-    ['g','t','s','c','a','d'].forEach(t => $('#ft_'+t).classList.toggle('oculto', t !== b.dataset.t));
+    ['g','t','s','c','a','d','p'].forEach(t => $('#ft_'+t).classList.toggle('oculto', t !== b.dataset.t));
+    if(b.dataset.t === 'p') pintarPadresFicha(id, a);
   });
 
   $('#ventanaCuerpo').addEventListener('click', e => {
     const b = e.target.closest('.abrirDocFicha');
     if(b) revisarDocumento(Number(b.dataset.reg), () => verFicha(id));
   });
+}
+
+/* ==========================================================================
+   PADRES Y TUTORES
+   Cada alumno tiene un código (8 caracteres, vence en 30 días) que se
+   entrega impreso en una tirita con QR. Con él, hasta 2 celulares de sus
+   padres se vinculan en padres.html. Requiere padres.sql y portal-padres.
+   ========================================================================== */
+const URL_PADRES = new URL('padres.html', location.href).href;
+const codigoBonito = c => c ? String(c).slice(0, 4) + '-' + String(c).slice(4) : '';
+const enlacePadres = c => URL_PADRES + '?c=' + c;
+function agenteCorto(ua){
+  ua = String(ua || '');
+  const equipo = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : ua ? 'Computadora' : 'Celular';
+  const nav = /CriOS|Chrome/.test(ua) && !/Edg|OPR|SamsungBrowser/.test(ua) ? 'Chrome' : /SamsungBrowser/.test(ua) ? 'Samsung Internet'
+    : /Edg/.test(ua) ? 'Edge' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Safari/.test(ua) ? 'Safari' : '';
+  return equipo + (nav ? ' · ' + nav : '');
+}
+const fechaPadres = t => t ? new Date(t).toLocaleString('es-MX', {timeZone:'America/Cancun', day:'numeric', month:'short', year:'numeric'}) : '—';
+const fechaHoraPadres = t => t ? new Date(t).toLocaleString('es-MX', {timeZone:'America/Cancun', day:'numeric', month:'short', hour:'numeric', minute:'2-digit'}) : '—';
+
+async function pintarPadresFicha(alumnoId, a){
+  const caja = $('#ft_p'); if(!caja) return;
+  caja.innerHTML = '<div class="cargando">Cargando…</div>';
+  const r = await api('padres_alumno', {alumno_id: alumnoId});
+  if(!$('#ft_p')) return;
+  if(!r.ok){ caja.innerHTML = `<div class="recado mal">${escapar(r.error || 'No se pudo consultar.')}</div>`; return; }
+  const v = r.vinculos || [];
+  const filas = [0, 1].map(i => {
+    const x = v[i];
+    if(!x) return `<tr><td><b>${i + 1}</b></td><td colspan="4" style="color:var(--texto-suave)">Libre · se ocupa cuando otro celular use el código</td></tr>`;
+    return `<tr><td><b>${i + 1}</b></td><td>${escapar(agenteCorto(x.agente))}<div style="font-size:12px;color:var(--texto-suave)">Último uso: ${escapar(fechaHoraPadres(x.ultimo_uso))}</div></td>
+      <td>${escapar(fechaPadres(x.creado_en))}</td>
+      <td>${x.avisos ? '<span class="sello va">Activados</span>' : '<span class="sello espera">Sin avisos</span>'}</td>
+      <td class="n"><button class="boton tenue chico pDesv" data-v="${x.id}" style="color:var(--rojo)">Desvincular</button></td></tr>`;
+  }).join('');
+  const c = r.codigo;
+  caja.innerHTML = `
+    <h4 style="font-size:13px;color:var(--verde);margin:18px 0 10px;letter-spacing:.02em">Celulares vinculados · ${v.length} de ${r.maximo || 2}</h4>
+    <div class="tabla-marco"><table class="datos" style="min-width:0">
+      <thead><tr><th>Lugar</th><th>Celular</th><th>Vinculado</th><th>Avisos</th><th></th></tr></thead>
+      <tbody>${filas}</tbody></table></div>
+    <div style="background:var(--papel);border:1px solid var(--linea);border-radius:12px;padding:14px 16px;margin-top:14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+      <div style="flex:1;min-width:200px">
+        <div style="font-size:12px;font-weight:700;color:var(--texto-suave)">CÓDIGO ACTUAL</div>
+        ${c ? `<div style="font-family:ui-monospace,Menlo,monospace;font-size:26px;letter-spacing:3px;font-weight:700">${escapar(codigoBonito(c.codigo))}</div>
+          <div style="font-size:13px;color:var(--texto-suave)">Vence el ${escapar(fecha(c.vence))}</div>`
+          : '<div style="font-size:15px;margin-top:4px">Sin código vigente</div><div style="font-size:13px;color:var(--texto-suave)">Se crea al imprimir la tirita o al pedir uno nuevo.</div>'}
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="boton tenue chico" id="pImprimir">Imprimir tirita</button>
+        ${c ? '<button class="boton tenue chico" id="pCopiar">Copiar enlace</button>' : ''}
+        <button class="boton chico" id="pNuevo">Nuevo código</button>
+      </div>
+    </div>
+    <div id="pRecado"></div>
+    <p class="aviso-nota">Un código nuevo anula el anterior, pero los celulares ya vinculados siguen funcionando. Para cambiar un celular cuando
+      los dos lugares están ocupados: desvincula el viejo y entrega el código nuevo. El enlace copiado lleva el código dentro: mándalo solo al número del papá o la mamá.</p>`;
+
+  const nombre = `${a.apellido_paterno ?? ''} ${a.apellido_materno ?? ''} ${a.nombres ?? ''}`.replace(/\s+/g, ' ').trim();
+  const grupo = a.grupos ? `${a.grupos.semestre}.º ${a.grupos.letra}` : '';
+  const turno = a.grupos?.turno === 'VESPERTINO' ? 'Vespertino' : 'Matutino';
+  $('#pImprimir').addEventListener('click', async () => {
+    const w = window.open('', '_blank');
+    let cod = c;
+    if(!cod){
+      const n = await api('padres_codigo_nuevo', {alumno_id: alumnoId, renovar: false});
+      if(!n.ok || !n.codigo){ if(w) w.close(); $('#pRecado').innerHTML = `<div class="recado mal">${escapar(n.error || 'No se pudo crear el código.')}</div>`; return; }
+      cod = n.codigo;
+    }
+    await imprimirTiritas([{alumno: nombre, grupo, turno, codigo: cod.codigo, vence: cod.vence}], w);
+    if(!c) pintarPadresFicha(alumnoId, a);
+  });
+  const bc = $('#pCopiar');
+  if(bc) bc.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(enlacePadres(c.codigo)); $('#pRecado').innerHTML = '<div class="recado bien">Enlace copiado. Pégalo en WhatsApp solo al papá o la mamá.</div>'; }
+    catch(_) { $('#pRecado').innerHTML = `<div class="recado ojo">Cópialo a mano: ${escapar(enlacePadres(c.codigo))}</div>`; }
+  });
+  $('#pNuevo').addEventListener('click', async () => {
+    if(c && !confirm('¿Crear un código nuevo? El anterior dejará de servir. Los celulares ya vinculados siguen funcionando.')) return;
+    const n = await api('padres_codigo_nuevo', {alumno_id: alumnoId, renovar: true});
+    if(!n.ok){ $('#pRecado').innerHTML = `<div class="recado mal">${escapar(n.error || 'No se pudo crear.')}</div>`; return; }
+    pintarPadresFicha(alumnoId, a);
+  });
+  caja.querySelectorAll('.pDesv').forEach(b => b.addEventListener('click', async () => {
+    if(!confirm('¿Desvincular este celular? Dejará de ver la información del alumno y de recibir sus avisos.')) return;
+    const d = await api('padres_desvincular', {vinculo_id: Number(b.dataset.v)});
+    if(!d.ok){ $('#pRecado').innerHTML = `<div class="recado mal">${escapar(d.error || 'No se pudo desvincular.')}</div>`; return; }
+    pintarPadresFicha(alumnoId, a);
+  }));
+}
+
+/* La librería de QR se descarga solo al imprimir (lib/qrcode.js, MIT) */
+function cargarQR(){
+  if(window.qrcode) return Promise.resolve();
+  return new Promise((ok, mal) => {
+    const s = document.createElement('script'); s.src = 'lib/qrcode.js';
+    s.onload = ok; s.onerror = () => mal(new Error('No se encontró lib/qrcode.js en el sitio.'));
+    document.head.appendChild(s);
+  });
+}
+function qrSVG(texto){
+  const q = qrcode(0, 'M'); q.addData(texto); q.make();
+  return q.createSvgTag({cellSize: 4, margin: 0, scalable: true});
+}
+
+// Tiritas listas para imprimir: 8 por hoja carta (2 columnas x 4 renglones)
+async function imprimirTiritas(lista, w){
+  w = w || window.open('', '_blank');
+  if(!w){ alert('El navegador bloqueó la ventana para imprimir. Permite las ventanas emergentes de este sitio.'); return; }
+  w.document.write('<p style="font-family:sans-serif;padding:20px">Preparando tiritas…</p>');
+  try { await cargarQR(); }
+  catch(e){ w.document.body.innerHTML = `<p style="font-family:sans-serif;padding:20px">${escapar(e.message)}</p>`; return; }
+  const fechaVence = f => f ? new Date(f + 'T12:00:00').toLocaleDateString('es-MX', {day:'numeric', month:'long', year:'numeric'}) : '';
+  const tiras = lista.filter(x => x.codigo).map(x => `
+    <div class="tira">
+      <div class="izq">
+        <div class="cab"><span class="logo">291</span>CBTA No. 291 · Acceso para padres y tutores</div>
+        <div class="nom">${escapar(x.alumno)}</div>
+        <div class="gru">${escapar([x.grupo, x.turno].filter(Boolean).join(' · '))}</div>
+        <div class="etq">CÓDIGO</div>
+        <div class="cod">${escapar(codigoBonito(x.codigo))}</div>
+        <ol><li>Escanee el QR con la cámara de su celular.</li>
+          <li>Toque «Sí, es mi hijo o hija». Listo: ya no necesita el código.</li></ol>
+        <div class="pie">Sirve para 2 celulares · Vence el ${escapar(fechaVence(x.vence))} · Guárdela.</div>
+      </div>
+      <div class="der">${qrSVG(enlacePadres(x.codigo))}<div class="url">${escapar(URL_PADRES.replace(/^https?:\/\//, ''))}</div></div>
+    </div>`).join('');
+  w.document.open();
+  w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Tiritas para padres · CBTA 291</title>
+  <style>
+    @page{size:letter;margin:10mm}
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:Arial,Helvetica,sans-serif;color:#111}
+    .barra{padding:12px;display:flex;gap:10px;align-items:center;font-size:14px;background:#F2F2F7}
+    .barra button{padding:8px 16px;font-size:14px;border-radius:8px;border:0;background:#1F6B35;color:#fff;cursor:pointer}
+    .hoja{display:grid;grid-template-columns:1fr 1fr;gap:0}
+    .tira{border:1px dashed #888;height:64mm;padding:5mm 5mm;display:flex;gap:4mm;page-break-inside:avoid;break-inside:avoid}
+    .izq{flex:1;min-width:0;display:flex;flex-direction:column;gap:1.4mm}
+    .cab{font-size:8.5pt;font-weight:bold;display:flex;align-items:center;gap:2mm}
+    .logo{display:inline-grid;place-items:center;width:7mm;height:7mm;border-radius:1.6mm;background:#1F6B35;color:#fff;font-size:7pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .nom{font-size:11pt;font-weight:bold;line-height:1.15;margin-top:1mm}
+    .gru{font-size:8.5pt;color:#444}
+    .etq{font-size:7pt;font-weight:bold;color:#555;letter-spacing:.4px;margin-top:1mm}
+    .cod{font-family:'Courier New',monospace;font-size:19pt;font-weight:bold;letter-spacing:1.5px}
+    ol{padding-left:4mm;font-size:7.5pt;line-height:1.35;color:#222}
+    .pie{font-size:7pt;color:#555;margin-top:auto}
+    .der{width:31mm;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5mm}
+    .der svg{width:31mm;height:31mm}
+    .url{font-size:5.5pt;color:#666;text-align:center;word-break:break-all}
+    @media print{.barra{display:none}}
+  </style></head><body>
+  <div class="barra"><button onclick="print()">Imprimir</button><span>${lista.length} tirita${lista.length === 1 ? '' : 's'} · 8 por hoja carta. Recórtalas por la línea punteada.</span></div>
+  <div class="hoja">${tiras}</div></body></html>`);
+  w.document.close();
+}
+
+async function verPadres(){
+  const [r, g] = await Promise.all([api('padres_resumen'), api('listar', {tabla:'grupos', limite:500})]);
+  if(vistaActual !== 'padres') return;
+  if(!r.ok) throw new Error(r.error);
+  const grupos = (g.ok ? g.datos : []).filter(x => r.grupos[x.id])
+    .sort((a, b) => nombreGrupo(a).localeCompare(nombreGrupo(b), 'es', {numeric:true}));
+  const tot = Object.values(r.grupos).reduce((s, x) => ({alumnos: s.alumnos + x.alumnos, vinculados: s.vinculados + x.vinculados, con_avisos: s.con_avisos + x.con_avisos}), {alumnos:0, vinculados:0, con_avisos:0});
+  const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
+  $('#vista').innerHTML = `
+    <div class="medidores" style="margin-bottom:18px">
+      <div class="medidor"><div class="r">Alumnos con papá o mamá vinculado</div><div class="v">${pct(tot.vinculados, tot.alumnos)}%</div>
+        <div class="r" style="margin-top:2px">${tot.vinculados} de ${tot.alumnos}</div></div>
+      <div class="medidor"><div class="r">Celulares de padres</div><div class="v">${r.celulares}</div></div>
+      <div class="medidor"><div class="r">Con avisos activados</div><div class="v">${tot.con_avisos}</div>
+        <div class="r" style="margin-top:2px">alumnos</div></div>
+    </div>
+    <p class="aviso-nota" style="margin-top:0">Imprime las tiritas de un grupo para repartirlas en la junta de padres. Cada alumno conserva su código
+      mientras esté vigente (30 días); si ya venció, se crea uno nuevo al imprimir. Para un alumno en particular, abre su ficha › Padres.</p>
+    <div class="tabla-marco"><table class="datos">
+      <thead><tr><th>Grupo</th><th class="n">Alumnos</th><th class="n">Vinculados</th><th class="n">Con avisos</th><th></th></tr></thead>
+      <tbody>${grupos.map(x => { const d = r.grupos[x.id]; return `<tr>
+        <td><b>${escapar(nombreGrupo(x))}</b></td><td class="n">${d.alumnos}</td>
+        <td class="n">${d.vinculados} <span style="color:var(--texto-suave)">(${pct(d.vinculados, d.alumnos)}%)</span></td><td class="n">${d.con_avisos}</td>
+        <td class="n" style="white-space:nowrap"><button class="boton tenue chico pTir" data-g="${x.id}">Tiritas del grupo</button>
+          ${d.vinculados < d.alumnos ? `<button class="boton tenue chico pTir" data-g="${x.id}" data-sin="1">Solo ${d.alumnos - d.vinculados} sin vincular</button>` : ''}</td></tr>`; }).join('')}</tbody>
+    </table></div>`;
+  $$('#vista .pTir').forEach(b => b.addEventListener('click', async () => {
+    const w = window.open('', '_blank');
+    b.disabled = true; const t = b.textContent; b.textContent = 'Preparando…';
+    const t2 = await api('padres_tiritas', {grupo_id: Number(b.dataset.g), solo_sin: !!b.dataset.sin});
+    b.disabled = false; b.textContent = t;
+    if(!t2.ok){ if(w) w.close(); alert(t2.error || 'No se pudieron preparar las tiritas.'); return; }
+    if(!t2.alumnos.length){ if(w) w.close(); alert('No hay alumnos para imprimir en este grupo.'); return; }
+    await imprimirTiritas(t2.alumnos, w);
+  }));
 }
 
 /* ---- Importar alumnos desde CSV / Excel ---------------------------------- */
