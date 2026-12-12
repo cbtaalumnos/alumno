@@ -2,6 +2,11 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
+<script>
+/* Si hay una sesión guardada, no se muestra la pantalla de acceso mientras se retoma */
+try{if(sessionStorage.getItem('cbta291adm_token')&&sessionStorage.getItem('cbta291adm_admin'))
+document.documentElement.classList.add('retomando');}catch(e){}
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Administración · Portal CBTA No. 291</title>
 <link rel="manifest" href="manifest-admin.json">
@@ -75,6 +80,8 @@ a{color:var(--verde)}
 /* Estructura */
 #panel{display:none;min-height:100dvh}
 #panel.vivo{display:block}
+html.retomando #acceso{display:none!important}
+html.retomando #panel{display:block}
 .lateral{position:fixed;inset:0 auto 0 0;width:var(--lateral);background:var(--verde-hondo);
   color:#CFE3D5;display:flex;flex-direction:column;z-index:40}
 .lateral-cabeza{padding:17px;display:flex;align-items:center;gap:11px;
@@ -5650,21 +5657,25 @@ async function llenarPlantilla(buf, {grupo, materia, alumnos, url}){
   return zip.generateAsync({type:'blob', mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', compression:'DEFLATE'});
 }
 
-function formPlantilla(){
+async function formPlantilla(){
+  // Materias de cada grupo (Materias por grupo), con su docente
+  const asig = await api('listar', {tabla:'grupo_materia', limite:2000});
+  const asignaciones = asig.ok ? asig.datos : [];
   abrirVentana('Generar plantilla de calificaciones', `
     <p style="font-size:13.5px;color:var(--texto-suave);margin-top:0">Sale el Excel con la lista del grupo y sus matrículas, las tres pestañas de parcial
       y la pestaña «Asistencia QR» con la dirección de ese grupo. El docente solo escribe las fechas de sus clases y sus calificaciones.</p>
     <div class="campo"><label for="pGrupo">Grupo</label>
       <select id="pGrupo"><option value="">— elige —</option>${(lookups.grupos || []).map(g =>
         `<option value="${g.id}">${escapar(nombreGrupo(g))}</option>`).join('')}</select></div>
-    <div class="campo"><label for="pMateria">Materia</label><input id="pMateria" placeholder="Ej. Inglés III"></div>
+    <div class="campo"><label for="pMateria">Materia</label>
+      <select id="pMateria" disabled><option value="">— primero elige el grupo —</option></select></div>
     <div class="campo"><label for="pDocente">Docente (opcional)</label><input id="pDocente" list="pDocentes">
       <datalist id="pDocentes">${(lookups.docentes || []).map(d => `<option value="${escapar(d.nombre_completo)}">`).join('')}</datalist></div>
     <div id="pRecado"></div>`, [
     {texto:'Descargar plantilla', accion: async ev => {
       const bt = ev.currentTarget;
       const grupoId = $('#pGrupo').value, materia = $('#pMateria').value.trim(), docente = $('#pDocente').value.trim();
-      if(!grupoId || !materia){ $('#pRecado').innerHTML = '<div class="recado mal">Elige el grupo y escribe la materia.</div>'; return; }
+      if(!grupoId || !materia){ $('#pRecado').innerHTML = '<div class="recado mal">Elige el grupo y la materia.</div>'; return; }
       bt.disabled = true; bt.textContent = 'Preparando…';
       try {
         const [d] = await Promise.all([
@@ -5687,7 +5698,23 @@ function formPlantilla(){
         $('#pRecado').innerHTML = `<div class="recado mal">${escapar(e.message || String(e))}</div>`;
       } finally { bt.disabled = false; bt.textContent = 'Descargar plantilla'; }
     }}]);
+  // Al elegir el grupo se llenan sus materias; al elegir la materia, su docente
+  $('#pGrupo').addEventListener('change', () => {
+    const lista = asignaciones.filter(a => a.grupo_id === Number($('#pGrupo').value))
+      .map(a => ({...a, materia: buscaEn('materias', a.materia_id)?.nombre || '', docente: buscaEn('docentes', a.docente_id)?.nombre_completo || ''}))
+      .filter(a => a.materia).sort((x, y) => x.materia.localeCompare(y.materia, 'es'));
+    const sel = $('#pMateria');
+    sel.disabled = !lista.length;
+    sel.innerHTML = lista.length
+      ? '<option value="">— elige —</option>' + lista.map(a => `<option value="${escapar(a.materia)}" data-docente="${escapar(a.docente)}">${escapar(a.materia)}</option>`).join('')
+      : '<option value="">Este grupo no tiene materias en «Materias por grupo»</option>';
+  });
+  $('#pMateria').addEventListener('change', e => {
+    const d = e.target.selectedOptions[0]?.dataset.docente;
+    if(d) $('#pDocente').value = d;
+  });
 }
+
 
 function formHoja(h){
   abrirVentana(h ? 'Editar hoja vinculada' : 'Vincular hoja de calificaciones', `
@@ -6988,13 +7015,17 @@ function verClave(){
   const t = bolsa.lee('cbta291adm_token');
   const a = bolsa.lee('cbta291adm_admin');
   if(!t || !a) return;
-  const r = await llamar('auth', {accion:'validar', token:t});
-  if(r.ok && r.tipo === 'ADMIN'){
-    sesion.token = t; sesion.admin = JSON.parse(a);
-    abrirPanel();
-  } else {
-    bolsa.tira('cbta291adm_token'); bolsa.tira('cbta291adm_admin');
-  }
+  // Se abre el panel de inmediato y la sesión se confirma al mismo tiempo
+  sesion.token = t; sesion.admin = JSON.parse(a);
+  abrirPanel();
+  try {
+    const r = await llamar('auth', {accion:'validar', token:t});
+    const sinRespuesta = r && r.error === 'El servidor no respondió.';
+    if(!sinRespuesta && !(r.ok && r.tipo === 'ADMIN')){
+      bolsa.tira('cbta291adm_token'); bolsa.tira('cbta291adm_admin');
+      location.reload();
+    }
+  } catch(e){ /* sin internet: se conserva la sesión */ }
 })();
 
 /* ==========================================================================

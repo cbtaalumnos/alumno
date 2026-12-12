@@ -2,6 +2,12 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
+<script>
+/* Si hay una sesión guardada, no se muestra la pantalla de acceso mientras se retoma */
+try{var s=sessionStorage,l=localStorage;
+if((s.getItem('cbta291_token')||l.getItem('cbta291_token'))&&(s.getItem('cbta291_alumno')||l.getItem('cbta291_alumno')))
+document.documentElement.classList.add('retomando');}catch(e){}
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Portal del Alumno · CBTA No. 291</title>
 <link rel="manifest" href="manifest.json">
@@ -146,6 +152,8 @@ a{color:var(--verde);text-underline-offset:2px}
 
 #portal{display:none;min-height:100dvh}
 #portal.vivo{display:block}
+html.retomando #acceso{display:none!important}
+html.retomando #portal{display:block}
 
 .lateral{
   position:fixed;inset:0 auto 0 0;width:var(--lateral);
@@ -3279,15 +3287,17 @@ function verClave(){
   const a = bolsa.lee('cbta291_alumno');
   if(!t || !a) return;
 
-  const r = await llamar('auth', {accion:'validar', token:t});
-  if(r.ok && r.tipo === 'ALUMNO'){
-    sesion.token = t;
-    sesion.alumno = JSON.parse(a);
-    abrirPortal();
-  } else {
-    bolsa.tira('cbta291_token');
-    bolsa.tira('cbta291_alumno');
-  }
+  // Se abre el portal de inmediato con la sesión guardada y, al mismo tiempo,
+  // se confirma con el servidor. Si ya no es válida, se vuelve al acceso.
+  sesion.token = t;
+  sesion.alumno = JSON.parse(a);
+  abrirPortal();
+
+  try {
+    const r = await llamar('auth', {accion:'validar', token:t});
+    const sinRespuesta = r && r.error === 'El servidor no respondió correctamente.';
+    if(!sinRespuesta && !(r.ok && r.tipo === 'ALUMNO')) cerrarPorExpiracion();
+  } catch(e){ /* sin internet: se conserva la sesión */ }
 })();
 
 /* ==========================================================================
