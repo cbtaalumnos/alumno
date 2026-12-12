@@ -3351,6 +3351,93 @@ async function llamarPadres(accion, extra = {}){
 }
 const hijoActual = () => padre.hijos.find(h => h.id === padre.hijoId);
 
+/* Textos en modo papá: el portal está escrito para el alumno («tu llegada»,
+   «vas bien»). Para el papá se reescriben aquí, en tercera persona para el
+   hijo ({N} = su nombre) y de usted para el papá. Solo cambia lo que se ve. */
+const FRASES_PADRE = [
+  [/Tu navegador no pudo registrarse para recibir notificaciones\. Prueba desde Chrome\./, 'Su navegador no pudo registrarse para recibir notificaciones. Pruebe desde Chrome.'],
+  [/Tu llegada a la escuela, con la hora/, 'La llegada de {N} a la escuela, con la hora'],
+  [/Faltas \(si no llegaste antes de las 11:00\)/, 'Faltas (si {N} no llega antes de las 11:00)'],
+  [/Avisos de la escuela y reportes nuevos/, 'Avisos para padres y reportes nuevos'],
+  [/Te llegan aunque no tengas el portal abierto\./, 'Le llegan aunque no tenga el portal abierto.'],
+  [/Primero agrega el portal a tu inicio/, 'Primero agregue el portal a su pantalla de inicio'],
+  [/Abre el portal desde ese ícono y vuelve aquí: Más › Notificaciones\./, 'Abra el portal desde ese ícono y vuelva aquí: Mis hijos y ajustes › Activar notificaciones.'],
+  [/Abre el portal en Chrome para recibirlas\./, 'Abra el portal en Chrome para recibirlas.'],
+  [/toca el candado junto a la\s+dirección de la página, entra a /i, 'toque el candado junto a la dirección de la página, entre a '],
+  [/^(\s*)y activa(\s*)$/, '$1y active$2'],
+  [/Luego vuelve aquí\./, 'Luego vuelva aquí.'],
+  [/Actívalas para enterarte al momento de lo que se registra en la escuela\./, 'Actívelas para enterarse al momento de lo que se registra de {N} en la escuela.'],
+  [/Recibe los avisos en tu iPhone/, 'Reciba los avisos en su iPhone'],
+  [/\) y elige(\s*)$/, ') y elija$1'],
+  [/Luego abre el portal desde ese ícono y\s+aquí mismo podrás activar las notificaciones\./, 'Luego abra el portal desde ese ícono y aquí mismo podrá activar las notificaciones.'],
+  [/Para recibir tu asistencia, avisos y reportes en tu teléfono, /, 'Para recibir la asistencia, avisos y reportes de {N} en su teléfono, '],
+  [/^Activa las notificaciones$/, 'Active las notificaciones'],
+  [/Te avisaremos en este teléfono cuando se registre tu llegada, un retardo,\s+una falta o una justificación, y cuando haya avisos o reportes nuevos\./,
+    'Le avisaremos en este teléfono cuando se registre la llegada de {N}, un retardo, una falta, un pase de salida o una justificación, y cuando haya avisos para padres o reportes nuevos.'],
+  [/No se dio permiso\. Puedes activarlo después desde aquí\./, 'No se dio permiso. Puede activarlo después desde aquí.'],
+  [/Desde ahora te llegarán a este teléfono tu asistencia, avisos y reportes\./, 'Desde ahora le llegarán a este teléfono la asistencia, los avisos y los reportes de {N}.'],
+  [/Revisa tu conexión y vuelve a intentar\./, 'Revise su conexión y vuelva a intentar.'],
+  [/Tus docentes están subiendo las calificaciones\./, 'Los docentes están subiendo las calificaciones.'],
+  [/Control Escolar aceptó todos tus documentos/, 'Control Escolar aceptó todos sus documentos'],
+  [/Mientras tanto puedes consultar tu horario, asistencia, documentos, reportes y avisos\./, 'Mientras tanto puede consultar su horario, asistencia, documentos, reportes y avisos.'],
+  [/^Vas en el lugar $/, '{N} va en el lugar '],
+  [/Es lo que lleva tu profesor en su registro/, 'Es lo que lleva su profesor en su registro'],
+  [/^Cómo vas$/, 'Cómo va'],
+  [/en los días de clase que marcó tu profesor\./, 'en los días de clase que marcó su profesor.'],
+  [/no cuenta en tu promedio\./, 'no cuenta en su promedio.'],
+  [/Vas por debajo de 6\. Acércate con tu docente para ver cómo recuperarte\./, '{N} va por debajo de 6. Conviene platicar con su docente para ver cómo puede recuperarse.'],
+  [/Vas al límite\. Un poco más de esfuerzo en el siguiente parcial te da margen\./, 'Va al límite. Un poco más de esfuerzo en el siguiente parcial le da margen.'],
+  [/Vas bien\. ¡Sigue así!/, 'Va bien en esta materia.'],
+  [/Toca un día para ver tu hora de llegada\./, 'Toque un día para ver su hora de llegada.'],
+  [/La hora es la de tu registro de entrada/, 'La hora es la de su registro de entrada'],
+  [/presenta tu comprobante en Control Escolar\./, 'presente el comprobante en Control Escolar.'],
+  [/Estos son los datos que capturas tú\. La matrícula, la CURP, tu grupo y tus\s+calificaciones las lleva Control Escolar; si algo de eso está mal, acude con\s+tu documentación\./,
+    'Estos son los datos que capturó el alumno. La matrícula, la CURP, el grupo y las calificaciones los lleva Control Escolar; si algo está mal, acuda con la documentación.'],
+  [/Registra a la persona responsable de ti ante la escuela\. Es a quien se le\s+llama si pasa algo, así que revisa bien el teléfono\./, 'Es la persona responsable del alumno ante la escuela: a quien se le llama si pasa algo.'],
+  [/^Estado donde naciste$/, 'Estado donde nació'],
+  [/el horario de tu grupo/, 'el horario de su grupo'],
+  [/Horario de clases de tu grupo/, 'Horario de clases de su grupo'],
+  [/Puedes verla en grande y guardarla desde ahí\./, 'Puede verla en grande y guardarla desde ahí.'],
+  [/Control Escolar los revisa y te avisa aquí\s+mismo si hay que corregir algo\./, 'Control Escolar los revisa y avisa aquí mismo si hay que corregir algo.'],
+  [/Ya fue aceptado\. Si necesitas cambiarlo, acude a Control Escolar\./, 'Ya fue aceptado. Para cambiarlo, hay que acudir a Control Escolar.'],
+  [/No tienes reportes\. Sigue así\./, '{N} no tiene reportes.'],
+  [/Tu tutor debe presentarse en la escuela por este reporte\./, 'El padre, la madre o el tutor debe presentarse en la escuela por este reporte.'],
+  [/^Tu mensaje$/, 'Su mensaje'],
+  [/Escribe aquí con respeto y con el mayor detalle posible…/, 'Escriba aquí con respeto y con el mayor detalle posible…'],
+  [/Escribe tu mensaje antes de enviarlo\./, 'Escriba su mensaje antes de enviarlo.'],
+  [/^Tu fotografía$/, 'Su fotografía'],
+  [/^Mis datos$/, 'Datos del alumno'],
+  [/^Mis reportes$/, 'Reportes'],
+  // Al final, las generales (para no estorbar a las frases completas de arriba)
+  [/^(\s*)Toca /, '$1Toque '],
+  [/^(\s*)Elige /, '$1Elija '],
+];
+function textoPadre(s){
+  if(!s || !/[a-záéíóú]/i.test(s)) return s;
+  const n = (padre.hijos.find(h => h.id === padre.hijoId) || {}).primer_nombre || 'Su hijo o hija';
+  let r = s;
+  for(const [re, nuevo] of FRASES_PADRE) if(re.test(r)) r = r.replace(re, nuevo.replace(/\{N\}/g, n));
+  return r;
+}
+function reescribirPadre(raiz){
+  if(!raiz || raiz.nodeType !== 1 && raiz.nodeType !== 3) return;
+  if(raiz.nodeType === 3){ const v = textoPadre(raiz.nodeValue); if(v !== raiz.nodeValue) raiz.nodeValue = v; return; }
+  if(/^(SCRIPT|STYLE|TEXTAREA)$/.test(raiz.tagName)) return;
+  const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT, {acceptNode: x => /^(SCRIPT|STYLE|TEXTAREA)$/.test(x.parentNode.tagName) ? 2 : 1});
+  const nodos = []; while(w.nextNode()) nodos.push(w.currentNode);
+  nodos.forEach(x => { const v = textoPadre(x.nodeValue); if(v !== x.nodeValue) x.nodeValue = v; });
+  [raiz, ...raiz.querySelectorAll('[placeholder],[alt],[aria-label],[title]')].forEach(el => {
+    ['placeholder', 'alt', 'aria-label', 'title'].forEach(at => {
+      if(!el.hasAttribute || !el.hasAttribute(at)) return;
+      const v = el.getAttribute(at), n = textoPadre(v); if(n !== v) el.setAttribute(at, n);
+    });
+  });
+}
+if(MODO_PADRE){
+  new MutationObserver(lista => lista.forEach(m => m.addedNodes.forEach(reescribirPadre)))
+    .observe(document.body, {childList:true, subtree:true});
+}
+
 function pintarBarraPadre(){
   const h = hijoActual(); if(!h) return;
   $('#barraPadre').innerHTML = `<span class="tx">Viendo como mamá, papá o tutor de <b>${escapar(h.primer_nombre)}</b>
