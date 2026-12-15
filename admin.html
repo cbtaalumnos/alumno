@@ -5830,26 +5830,99 @@ function cargarScript(src){
   });
 }
 // Llena la plantilla de calificaciones (xlsx) editando su XML directamente,
-// para no perder formato, logo, fórmulas ni formatos condicionales.
-async function llenarPlantilla(buf, {grupo, materia, alumnos, url}){
+// para no perder formato, logo, fórmulas, formatos condicionales ni la
+// consulta de Power Query. Plantilla (dic 2026): A2 grupo, A3 materia,
+// A4 docente; encabezados en la fila 6; alumnos de la fila 7 a la 46
+// (nombre en B, matrícula en AK). La pestaña «Asistencia QR» ya trae la
+// consulta: aquí solo se le pone la llave del grupo (viene en ceros).
+const LLAVE_PLANTILLA = '0'.repeat(36);
+
+function reemplazaBytes(bytes, de, a){
+  // Mismo largo: no cambia ningún tamaño dentro del paquete
+  const x = new TextEncoder().encode(de), y = new TextEncoder().encode(a);
+  if(x.length !== y.length) throw new Error('La llave no tiene el largo esperado.');
+  const out = bytes.slice();
+  for(let i = 0; i <= out.length - x.length; i++){
+    let ok = true;
+    for(let k = 0; k < x.length; k++) if(out[i + k] !== x[k]){ ok = false; break; }
+    if(ok){ out.set(y, i); i += x.length - 1; }
+  }
+  return out;
+}
+
+// La consulta de Power Query vive en customXml (DataMashup, en base64):
+// un paquete con la fórmula M, permisos, metadatos y firmas.
+async function cambiaLlaveConsulta(zip, llave){
+  const ruta = Object.keys(zip.files).find(n => /^customXml\/item\d+\.xml$/.test(n) && n);
+  if(!ruta) return false;
+  const crudo = await zip.file(ruta).async('uint8array');
+  const utf16 = crudo[0] === 0xFF && crudo[1] === 0xFE;
+  const texto = new TextDecoder(utf16 ? 'utf-16le' : 'utf-8').decode(crudo);
+  const m = texto.match(/(<DataMashup[^>]*>)([A-Za-z0-9+/=\s]+)(<\/DataMashup>)/);
+  if(!m) return false;
+  const bin = Uint8Array.from(atob(m[2].replace(/\s+/g, '')), c => c.charCodeAt(0));
+  const dv = new DataView(bin.buffer);
+  let p = 4;
+  const nPkg = dv.getUint32(p, true); p += 4; const pkg = bin.slice(p, p + nPkg); p += nPkg;
+  const nPerm = dv.getUint32(p, true); p += 4; const perm = bin.slice(p, p + nPerm); p += nPerm;
+  const nMeta = dv.getUint32(p, true); p += 4; const meta = bin.slice(p, p + nMeta);
+  const interno = await JSZip.loadAsync(pkg);
+  for(const n of Object.keys(interno.files)){
+    if(!n.endsWith('.m')) continue;
+    interno.file(n, (await interno.file(n).async('string')).split(LLAVE_PLANTILLA).join(llave));
+  }
+  const pkg2 = await interno.generateAsync({type:'uint8array', compression:'DEFLATE'});
+  const meta2 = reemplazaBytes(meta, LLAVE_PLANTILLA, llave);
+  // Las firmas (permission bindings) se dejan vacías: Excel las vuelve a crear
+  const total = 4 + 4 + pkg2.length + 4 + perm.length + 4 + meta2.length + 4;
+  const out = new Uint8Array(total), ov = new DataView(out.buffer);
+  let q = 0;
+  out.set(bin.slice(0, 4), q); q += 4;
+  ov.setUint32(q, pkg2.length, true); q += 4; out.set(pkg2, q); q += pkg2.length;
+  ov.setUint32(q, perm.length, true); q += 4; out.set(perm, q); q += perm.length;
+  ov.setUint32(q, meta2.length, true); q += 4; out.set(meta2, q); q += meta2.length;
+  ov.setUint32(q, 0, true);
+  let b64 = ''; for(let i = 0; i < out.length; i += 0x8000) b64 += String.fromCharCode.apply(null, out.subarray(i, i + 0x8000));
+  const nuevoTexto = texto.slice(0, m.index) + m[1] + btoa(b64) + m[3] + texto.slice(m.index + m[0].length);
+  if(utf16){
+    const sinBom = nuevoTexto.replace(/^\uFEFF/, '');
+    const b = new Uint8Array(2 + sinBom.length * 2); b[0] = 0xFF; b[1] = 0xFE;
+    for(let i = 0; i < sinBom.length; i++){ const c = sinBom.charCodeAt(i); b[2 + 2*i] = c & 255; b[3 + 2*i] = c >> 8; }
+    zip.file(ruta, b);
+  } else zip.file(ruta, nuevoTexto);
+  return true;
+}
+
+async function llenarPlantilla(buf, {grupo, materia, docente, alumnos, url}){
   const zip = await JSZip.loadAsync(buf);
   const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   const texto = (xml, ref, t) => xml.replace(new RegExp(`<c r="${ref}"( s="\\d+")?[^>]*?(?:/>|>.*?</c>)`),
     (m, s) => `<c r="${ref}"${s || ''} t="inlineStr"><is><t xml:space="preserve">${esc(t)}</t></is></c>`);
   const corto = String(grupo).replace(/[^0-9A-Za-z]/g, '').slice(0, 6) || 'G';
+  const llave = (String(url).match(/[?&]k=([a-f0-9]{20,64})/) || [])[1];
   for(let n = 1; n <= 3; n++){
     const ruta = `xl/worksheets/sheet${n}.xml`;
     let xml = await zip.file(ruta).async('string');
     xml = texto(xml, 'A2', corto);
     xml = texto(xml, 'A3', String(materia).toUpperCase());
+    if(docente) xml = texto(xml, 'A4', String(docente).toUpperCase());
     alumnos.slice(0, 40).forEach((a, i) => {
-      xml = texto(xml, `B${6 + i}`, a.nombre);
-      xml = texto(xml, `AG${6 + i}`, a.matricula);
+      xml = texto(xml, `B${7 + i}`, a.nombre);
+      xml = texto(xml, `AK${7 + i}`, a.matricula);
     });
     zip.file(ruta, xml);
   }
   let hojaQR = await zip.file('xl/worksheets/sheet4.xml').async('string');
-  zip.file('xl/worksheets/sheet4.xml', texto(hojaQR, 'H9', url));
+  zip.file('xl/worksheets/sheet4.xml', texto(hojaQR, 'H1', `ASISTENCIA DEL REGISTRO QR · ${corto}`));
+  // La llave del grupo en la consulta (conexión, tabla y fórmula M)
+  let conQuery = false;
+  if(llave && llave.length === LLAVE_PLANTILLA.length){
+    for(const n of ['xl/connections.xml', ...Object.keys(zip.files).filter(f => /^xl\/tables\/table\d+\.xml$/.test(f))]){
+      const f = zip.file(n); if(!f) continue;
+      zip.file(n, (await f.async('string')).split(LLAVE_PLANTILLA).join(llave));
+    }
+    conQuery = await cambiaLlaveConsulta(zip, llave);
+  }
   let libro = await zip.file('xl/workbook.xml').async('string');
   libro = libro.replace(/name="G-(\d)"/g, (m, n) => `name="${corto}-${n}"`);
   // Que Excel recalcule todo al abrir (cambiaron nombres y matrículas)
@@ -5858,7 +5931,9 @@ async function llenarPlantilla(buf, {grupo, materia, alumnos, url}){
   zip.file('xl/workbook.xml', libro);
   let app = await zip.file('docProps/app.xml')?.async('string');
   if(app) zip.file('docProps/app.xml', app.replace(/>G-(\d)</g, (m, n) => `>${corto}-${n}<`));
-  return zip.generateAsync({type:'blob', mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', compression:'DEFLATE'});
+  const blob = await zip.generateAsync({type:'blob', mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', compression:'DEFLATE'});
+  blob.conQuery = conQuery;
+  return blob;
 }
 
 async function formPlantilla(){
@@ -5867,7 +5942,7 @@ async function formPlantilla(){
   const asignaciones = asig.ok ? asig.datos : [];
   abrirVentana('Generar plantilla de calificaciones', `
     <p style="font-size:13.5px;color:var(--texto-suave);margin-top:0">Sale el Excel con la lista del grupo y sus matrículas, las tres pestañas de parcial
-      y la pestaña «Asistencia QR» con la dirección de ese grupo. El docente solo escribe las fechas de sus clases y sus calificaciones.</p>
+      y la pestaña «Asistencia QR» ya conectada a la asistencia de ese grupo. El docente solo escribe las fechas de sus clases (fila 6) y sus calificaciones.</p>
     <div class="campo"><label for="pGrupo">Grupo</label>
       <select id="pGrupo"><option value="">— elige —</option>${(lookups.grupos || []).map(g =>
         `<option value="${g.id}">${escapar(nombreGrupo(g))}</option>`).join('')}</select></div>
@@ -5889,7 +5964,7 @@ async function formPlantilla(){
         if(!d.alumnos.length) throw new Error('Ese grupo no tiene alumnos.');
         const r = await fetch('plantilla/plantilla-calificaciones.xlsx', {cache:'no-cache'});
         if(!r.ok) throw new Error('Falta subir plantilla/plantilla-calificaciones.xlsx junto al panel.');
-        const blob = await llenarPlantilla(await r.arrayBuffer(), {grupo:d.grupo, materia, alumnos:d.alumnos,
+        const blob = await llenarPlantilla(await r.arrayBuffer(), {grupo:d.grupo, materia, docente, alumnos:d.alumnos,
           url: d.url || 'Pide al administrador la dirección de asistencia de este grupo.'});
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
@@ -5897,7 +5972,9 @@ async function formPlantilla(){
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 4000);
         $('#pRecado').innerHTML = `<div class="recado bien">Listo: ${d.alumnos.length} alumnos.${d.alumnos.length > 40 ? ' La plantilla tiene lugar para 40; los demás no se incluyeron.' : ''}
-          ${d.aviso ? '<br>' + escapar(d.aviso) : ''}<br>Entrégala al docente: la guarda en su Drive, configura una vez la pestaña «Asistencia QR» y la comparte como Lector con la cuenta del portal.</div>`;
+          ${d.aviso ? '<br>' + escapar(d.aviso) : ''}<br>${blob.conQuery
+            ? 'Ya trae la asistencia QR de este grupo: al abrirla con internet se llena sola (si Excel pregunta, que habilite el contenido). El docente la guarda en su Drive y la comparte como Lector con la cuenta del portal.'
+            : 'Entrégala al docente: la guarda en su Drive, configura la pestaña «Asistencia QR» y la comparte como Lector con la cuenta del portal.'}</div>`;
       } catch(e){
         $('#pRecado').innerHTML = `<div class="recado mal">${escapar(e.message || String(e))}</div>`;
       } finally { bt.disabled = false; bt.textContent = 'Descargar plantilla'; }
