@@ -5931,6 +5931,15 @@ async function llenarPlantilla(buf, {grupo, materia, docente, alumnos, url}){
   zip.file('xl/workbook.xml', libro);
   let app = await zip.file('docProps/app.xml')?.async('string');
   if(app) zip.file('docProps/app.xml', app.replace(/>G-(\d)</g, (m, n) => `>${corto}-${n}<`));
+  // Sin cadena de cálculo guardada: Excel la arma de nuevo al abrir (evita
+  // el aviso de «reparar» si una celda con fórmula cambió)
+  if(zip.file('xl/calcChain.xml')){
+    zip.remove('xl/calcChain.xml');
+    const tipos = await zip.file('[Content_Types].xml').async('string');
+    zip.file('[Content_Types].xml', tipos.replace(/<Override PartName="\/xl\/calcChain\.xml"[^>]*\/>/, ''));
+    const rels = await zip.file('xl/_rels/workbook.xml.rels').async('string');
+    zip.file('xl/_rels/workbook.xml.rels', rels.replace(/<Relationship [^>]*calcChain[^>]*\/>/, ''));
+  }
   const blob = await zip.generateAsync({type:'blob', mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', compression:'DEFLATE'});
   blob.conQuery = conQuery;
   return blob;
