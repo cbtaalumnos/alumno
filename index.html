@@ -575,7 +575,7 @@ html.modo-padre #barraPadre{display:flex;align-items:center;gap:10px;margin:10px
 #barraPadre .tx{flex:1;min-width:0;font-size:13.5px;line-height:1.3}
 #barraPadre .tx small{display:block;color:var(--texto-suave);font-size:12px}
 #barraPadre .ir{font-size:13px;font-weight:600;color:var(--verde)}
-html.modo-padre #menu button[data-vista="clave"],html.modo-padre #menu button[data-vista="servicio"]{display:none!important}
+html.modo-padre #menu button[data-vista="clave"]{display:none!important}
 .solo-lectura{font-size:13px;color:var(--texto-suave);background:var(--relleno);border-radius:10px;padding:10px 12px;margin:0 0 14px}
 @media (prefers-color-scheme:dark){.segmentado button[aria-selected="true"]{background:#636366}}
 .etiqueta-seccion{font-size:13px;color:var(--texto-suave);text-transform:uppercase;letter-spacing:.02em;margin:22px 16px 7px}
@@ -932,7 +932,12 @@ let registroPendiente = false;
 /* --- Llamadas a las Edge Functions ---------------------------------------- */
 async function llamar(funcion, cuerpo){
   if(MODO_PADRE){
-    if(funcion === 'servicio-social' || funcion === 'auth') return {ok:false, error:'No disponible para padres.'};
+    if(funcion === 'auth') return {ok:false, error:'No disponible para padres.'};
+    if(funcion === 'servicio-social'){
+      // Padres y tutores: solo consultan el trámite y abren los PDF
+      if(!['estado', 'url'].includes(cuerpo.accion)) return {ok:false, error:'Solo consulta.'};
+      cuerpo = {...cuerpo, padre: true, token: padre.token, alumno_id: padre.hijoId};
+    }
     if(funcion === 'portal-alumno'){ funcion = 'portal-padres'; cuerpo = {...cuerpo, token: padre.token, alumno_id: padre.hijoId}; }
   }
   const r = await fetch(SUPABASE_URL + '/functions/v1/' + funcion, {
@@ -1132,7 +1137,7 @@ async function abrirPortal(){
   irA(TITULOS[ir] ? ir : 'inicio');
 
   actualizarPendientes();
-  if(!MODO_PADRE) revisarServicio();
+  revisarServicio();
   renovarSuscripcion();
 }
 
@@ -1413,7 +1418,7 @@ window.addEventListener('scroll', () => {
 }, {passive:true});
 
 async function irA(vista){
-  if(MODO_PADRE && ['clave', 'deseos', 'servicio'].includes(vista)) vista = 'inicio';
+  if(MODO_PADRE && ['clave', 'deseos'].includes(vista)) vista = 'inicio';
   if(registroPendiente){ await verRegistroInicial(); return; }
   cerrarHoja();
   $$('#menu button').forEach(b => b.classList.toggle('activo', b.dataset.vista === vista));
@@ -2876,13 +2881,13 @@ async function revisarServicio(){
     const r = await llamar('servicio-social', {accion:'estado', token:sesion.token});
     ssInscrito = !!(r.ok && r.inscrito);
     ssEstado = ssInscrito ? r : null;
-    ssSinLeer = ssInscrito ? (r.avisos || []).filter(a => !a.leida).length : 0;
+    ssSinLeer = ssInscrito && !MODO_PADRE ? (r.avisos || []).filter(a => !a.leida).length : 0;
     // Si está en el Inicio, se pone (o actualiza) la tarjeta de servicio social
     const caja = document.getElementById('ssInicio');
     if(caja) caja.innerHTML = tarjetaServicio();
     const b = document.querySelector('#menu button[data-vista="servicio"]');
     if(b) b.style.display = ssInscrito ? '' : 'none';
-    if(ssInscrito) ponerCuenta('servicio', ssSinLeer);
+    if(ssInscrito || MODO_PADRE) ponerCuenta('servicio', ssSinLeer);
   } catch(_){ /* si falla, el menú simplemente no aparece */ }
 }
 
@@ -2895,11 +2900,30 @@ const SELLO_SS = {
   vinc:'<span class="sello espera">Lo sube Vinculación</span>',
 };
 
+// Catálogos (los mismos del portal docente)
+const LUGARES_SS = ['Alcaldía', 'Misiones Culturales', 'Secundaria Técnica', 'Kinder Federico Froebel',
+  'Kinder Rosario María Gutiérrez Eskildzen', 'CBTA 291', 'Biblioteca', 'Centro de Salud', 'Supervisión Escolar', 'Otro'];
+const PROGRAMAS_SS = {
+  '001':'Limpieza de playas, cuerpos de aguas continentales, cuencos, barrancas y cauces de ríos',
+  '002':'Separación de residuos orgánicos e inorgánicos',
+  '003':'Pensamiento global, acción local',
+  '004':'Fomento a la lectura',
+  '005':'Reforestación de espacios públicos',
+  '006':'Tutorías entre pares',
+  '007':'Fomento a la formación con valores cívicos, respeto a la patria y difusión de la cultura regional mexicana',
+  '008':'Asistencia técnica a familias de la comunidad',
+  '009':'Apoyo en la Estrategia Nacional de Prevención de Adicciones',
+  '010':'Apoyo en el cuidado, mantenimiento y transformación de los insumos de los talleres y laboratorios del plantel',
+};
+const lugarSS = r => !r?.lugar ? '' : r.lugar === 'Otro' ? (r.lugar_otro || 'Otro') : r.lugar;
+const programaSS = c => c && PROGRAMAS_SS[c] ? `${c} · ${PROGRAMAS_SS[c]}` : '';
+
 // Tarjeta del Inicio, debajo de «Te faltan N documentos»: qué sigue en su
 // servicio social y qué documentos le faltan por subir
 function tarjetaServicio(){
   const r = ssEstado;
   if(!ssInscrito || !r) return '';
+  const P = MODO_PADRE;
   const docs = r.documentos || [];
   const de = p => docs.filter(d => d.tipo === p.tipo && Number(d.numero) === Number(p.numero));
   const pasos = r.pasos || [];
@@ -2910,13 +2934,14 @@ function tarjetaServicio(){
   const u = actual ? de(actual).at(-1) : null;
   let titulo, color;
   if(!actual){ titulo = 'Servicio social terminado'; color = '#34C759'; }
-  else if(actual.quien === 'vinculacion'){ titulo = `Vinculación prepara tu ${actual.nombre}`; color = '#0A84FF'; }
-  else if(u?.estado === 'observado'){ titulo = `Corrige tu ${actual.nombre}`; color = '#FF3B30'; }
-  else if(u?.estado === 'enviado'){ titulo = `Tu ${actual.nombre} está en revisión`; color = '#0A84FF'; }
-  else { titulo = `Te toca subir: ${actual.nombre}`; color = '#FF9F0A'; }
-  const detalle = !actual ? 'Todos tus documentos están aprobados' : `${aprobados} de ${pasos.length} aprobados`;
+  else if(!r.lugar){ titulo = P ? 'Aún no elige lugar ni programa' : 'Elige dónde harás tu servicio social'; color = '#FF9F0A'; }
+  else if(actual.quien === 'vinculacion'){ titulo = `Vinculación prepara ${P ? 'su' : 'tu'} ${actual.nombre}`; color = '#0A84FF'; }
+  else if(u?.estado === 'observado'){ titulo = P ? `Debe corregir su ${actual.nombre}` : `Corrige tu ${actual.nombre}`; color = '#FF3B30'; }
+  else if(u?.estado === 'enviado'){ titulo = `${P ? 'Su' : 'Tu'} ${actual.nombre} está en revisión`; color = '#0A84FF'; }
+  else { titulo = `${P ? 'Le' : 'Te'} toca subir: ${actual.nombre}`; color = '#FF9F0A'; }
+  const detalle = !actual ? 'Todos los documentos están aprobados' : `${aprobados} de ${pasos.length} aprobados`;
   const lista = actual && faltan.length
-    ? `Te falta${faltan.length === 1 ? '' : 'n'} ${faltan.length}: ${faltan.map(p => p.nombre).join(', ')}` : '';
+    ? `${P ? 'Le' : 'Te'} falta${faltan.length === 1 ? '' : 'n'} ${faltan.length}: ${faltan.map(p => p.nombre).join(', ')}` : '';
   return `<button class="renglon-widget" onclick="irA('servicio')">
       ${cuadro(ICO.servicio, color)}
       <span style="flex:1;min-width:0">
@@ -2927,12 +2952,41 @@ function tarjetaServicio(){
     </button>`;
 }
 
+// Formulario para elegir lugar y programa (solo el alumno, y solo mientras
+// su Oficio de Solicitud no esté aprobado)
+function formaDestino(r){
+  return `<div class="tarjeta" id="ssDestino" style="margin-bottom:14px">
+    <h3>${r.lugar ? 'Cambiar lugar o programa' : '¿Dónde harás tu servicio social?'}</h3>
+    <div class="cuerpo">
+      <label style="font-size:13px;font-weight:600;display:block;margin:0 0 6px">Lugar donde lo realizas</label>
+      <select id="ssLugar" style="width:100%;font-size:15px;padding:10px;border-radius:10px;border:1px solid var(--linea, #D1D1D6);background:var(--fondo-campo, #fff);color:inherit">
+        <option value="">— Elige el lugar —</option>
+        ${LUGARES_SS.map(l => `<option ${r.lugar === l ? 'selected' : ''}>${escapar(l)}</option>`).join('')}
+      </select>
+      <div id="ssOtroCaja" style="margin-top:10px;${r.lugar === 'Otro' ? '' : 'display:none'}">
+        <label style="font-size:13px;font-weight:600;display:block;margin:0 0 6px">Nombre del lugar</label>
+        <input id="ssOtro" maxlength="120" value="${escapar(r.lugar_otro || '')}" placeholder="Escribe el nombre del lugar"
+          style="width:100%;font-size:15px;padding:10px;border-radius:10px;border:1px solid var(--linea, #D1D1D6);background:var(--fondo-campo, #fff);color:inherit;box-sizing:border-box">
+      </div>
+      <label style="font-size:13px;font-weight:600;display:block;margin:12px 0 6px">Programa</label>
+      <select id="ssPrograma" style="width:100%;font-size:15px;padding:10px;border-radius:10px;border:1px solid var(--linea, #D1D1D6);background:var(--fondo-campo, #fff);color:inherit">
+        <option value="">— Elige el programa —</option>
+        ${Object.entries(PROGRAMAS_SS).map(([c, n]) => `<option value="${c}" ${r.programa === c ? 'selected' : ''}>${c} · ${escapar(n)}</option>`).join('')}
+      </select>
+      <p style="margin:8px 0 0;font-size:12.5px;color:var(--texto-suave)">Puedes cambiarlo mientras Vinculación no apruebe tu Oficio de Solicitud.</p>
+      <button class="boton" id="ssGuardarDestino" style="margin-top:12px;width:100%">Guardar</button>
+      <div id="ssDestinoRecado"></div>
+    </div>
+  </div>`;
+}
+
 async function verServicio(){
   const r = await llamar('servicio-social', {accion:'estado', token:sesion.token});
   if(document.body.dataset.vista !== 'servicio') return;
   if(!r.ok) throw new Error(r.error || 'error');
+  const P = MODO_PADRE;
   if(!r.inscrito){
-    $('#vista').innerHTML = '<div class="tarjeta"><div class="vacio"><div class="g">◈</div><p>No estás inscrito en servicio social.</p></div></div>';
+    $('#vista').innerHTML = `<div class="tarjeta"><div class="vacio"><div class="g">◈</div><p>${P ? 'No está inscrito en servicio social.' : 'No estás inscrito en servicio social.'}</p></div></div>`;
     return;
   }
   const docs = r.documentos || [];
@@ -2942,37 +2996,51 @@ async function verServicio(){
   const aprobados = (r.pasos || []).filter(p => de(p).some(d => d.estado === 'aprobado')).length;
   const total = (r.pasos || []).length;
   const avisos = r.avisos || [];
+  const sinDestino = !r.lugar || !r.programa;
+  const editable = !P && r.destino_editable !== false;
 
   let recado;
-  if(!actual) recado = '<div class="recado bien" style="margin-top:0">¡Terminaste tu servicio social! Todos tus documentos están aprobados.</div>';
-  else if(actual.quien === 'vinculacion') recado = `<div class="recado ojo" style="margin-top:0">Vinculación está preparando tu <b>${escapar(actual.nombre)}</b>. Te avisaremos aquí cuando esté lista.</div>`;
+  if(!actual) recado = `<div class="recado bien" style="margin-top:0">${P ? 'Terminó su servicio social. Todos sus documentos están aprobados.' : '¡Terminaste tu servicio social! Todos tus documentos están aprobados.'}</div>`;
+  else if(sinDestino) recado = P
+    ? '<div class="recado ojo" style="margin-top:0">Todavía no elige el lugar ni el programa de su servicio social. Lo hace desde su portal.</div>'
+    : '<div class="recado ojo" style="margin-top:0">Primero elige el <b>lugar</b> donde harás tu servicio social y el <b>programa</b>. Después podrás subir tus documentos.</div>';
+  else if(actual.quien === 'vinculacion') recado = `<div class="recado ojo" style="margin-top:0">Vinculación está preparando ${P ? 'su' : 'tu'} <b>${escapar(actual.nombre)}</b>.${P ? '' : ' Te avisaremos aquí cuando esté lista.'}</div>`;
   else {
     const u = de(actual).at(-1);
     recado = u?.estado === 'enviado'
-      ? `<div class="recado ojo" style="margin-top:0">Tu <b>${escapar(actual.nombre)}</b> está en revisión. Vinculación te avisará aquí.</div>`
+      ? `<div class="recado ojo" style="margin-top:0">${P ? 'Su' : 'Tu'} <b>${escapar(actual.nombre)}</b> está en revisión.${P ? '' : ' Vinculación te avisará aquí.'}</div>`
       : u?.estado === 'observado'
-      ? `<div class="recado mal" style="margin-top:0">Vinculación hizo observaciones a tu <b>${escapar(actual.nombre)}</b>. Corrígelo y vuelve a subirlo abajo.</div>`
-      : `<div class="recado ojo" style="margin-top:0">Siguiente paso: sube tu <b>${escapar(actual.nombre)}</b> en PDF.</div>`;
+      ? `<div class="recado mal" style="margin-top:0">Vinculación hizo observaciones a ${P ? 'su' : 'tu'} <b>${escapar(actual.nombre)}</b>. ${P ? 'Debe corregirlo y volver a subirlo desde su portal.' : 'Corrígelo y vuelve a subirlo abajo.'}</div>`
+      : `<div class="recado ojo" style="margin-top:0">Siguiente paso: ${P ? 'subir su' : 'sube tu'} <b>${escapar(actual.nombre)}</b> en PDF.</div>`;
   }
+
+  const destino = sinDestino ? '' : `<div style="font-size:13.5px;margin-bottom:10px">
+      <div><span style="color:var(--texto-suave)">Lugar:</span> <b>${escapar(lugarSS(r))}</b></div>
+      <div style="margin-top:3px"><span style="color:var(--texto-suave)">Programa:</span> ${escapar(programaSS(r.programa))}</div>
+      ${editable ? '<button class="boton tenue chico" id="ssCambiarDestino" style="margin-top:8px">Cambiar</button>' : ''}
+    </div>`;
 
   $('#vista').innerHTML = `
     ${recado}
+    ${editable && sinDestino ? formaDestino(r) : ''}
     <div class="tarjeta" style="margin:14px 0">
       <div class="cuerpo">
+        ${destino}
         <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--texto-suave);margin-bottom:6px">
-          <span>${r.institucion ? escapar(r.institucion) : 'Tu avance'}</span><span>${aprobados} de ${total}</span></div>
+          <span>${P ? 'Avance' : 'Tu avance'}</span><span>${aprobados} de ${total}</span></div>
         <div style="height:8px;border-radius:99px;background:var(--linea, #E5E5EA);overflow:hidden">
           <div style="height:100%;width:${Math.round(100 * aprobados / Math.max(total, 1))}%;background:#34C759"></div></div>
       </div>
     </div>
+    <div id="ssDestinoEditar"></div>
 
     ${avisos.length ? `<div class="tarjeta" style="margin-bottom:14px"><h3>Avisos de Vinculación</h3><div class="cuerpo">
-      ${avisos.slice(0, 8).map(a => `<p style="font-size:13.5px;margin:0 0 8px;${a.leida ? 'color:var(--texto-suave)' : 'font-weight:600'}">${escapar(a.texto)}
+      ${avisos.slice(0, 8).map(a => `<p style="font-size:13.5px;margin:0 0 8px;${a.leida || P ? 'color:var(--texto-suave)' : 'font-weight:600'}">${escapar(a.texto)}
         <span style="display:block;font-weight:400;font-size:12px;color:var(--texto-suave)">${fecha(String(a.creado).slice(0, 10))}</span></p>`).join('')}
     </div></div>` : ''}
 
     ${(r.formatos || []).length ? `<div class="tarjeta" style="margin-bottom:14px"><h3>Formatos</h3><div class="cuerpo">
-      <p style="font-size:12.5px;color:var(--texto-suave);margin:0 0 10px">Descárgalos y llénalos. Aquí no se pueden modificar.</p>
+      <p style="font-size:12.5px;color:var(--texto-suave);margin:0 0 10px">${P ? 'Los formatos que el alumno debe llenar.' : 'Descárgalos y llénalos. Aquí no se pueden modificar.'}</p>
       ${r.formatos.map(f => `<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
         <span style="flex:1;font-size:13.5px">${escapar(f.titulo)}</span>
         <button class="boton tenue chico ssVer" data-ruta="${escapar(f.ruta)}">Descargar</button></div>`).join('')}
@@ -2985,9 +3053,9 @@ async function verServicio(){
         const tu = esActual(p);
         const sello = ok ? SELLO_SS.aprobado
           : tu && p.quien === 'vinculacion' ? SELLO_SS.vinc
-          : tu ? (u ? SELLO_SS[u.estado] : SELLO_SS.toca)
+          : tu ? (u ? SELLO_SS[u.estado] : (P ? '<span class="sello cae">Le toca subirlo</span>' : SELLO_SS.toca))
           : SELLO_SS.espera;
-        const puedeSubir = tu && p.quien === 'alumno' && (!u || u.estado === 'observado');
+        const puedeSubir = !P && !sinDestino && tu && p.quien === 'alumno' && (!u || u.estado === 'observado');
         const aprobado = h.filter(d => d.estado === 'aprobado').at(-1);
         return `<div class="tarjeta" data-ss="${escapar(p.tipo)}" data-num="${Number(p.numero)}" style="margin-bottom:14px;${!ok && !tu ? 'opacity:.6' : ''}">
           <h3${!ok && !tu && !u ? ' style="border-bottom:0"' : ''}>${escapar(p.nombre)}<span style="margin-left:auto">${sello}</span></h3>
@@ -2995,9 +3063,9 @@ async function verServicio(){
             ${u?.estado === 'observado' && u.observaciones ? `<div class="recado ojo" style="margin-top:0;margin-bottom:12px"><b>Observaciones:</b> ${escapar(u.observaciones)}</div>` : ''}
             ${p.quien === 'vinculacion'
               ? (aprobado?.ruta ? `<button class="boton chico ssVer" data-ruta="${escapar(aprobado.ruta)}">Descargar ${escapar(p.nombre)}</button>`
-                                : `<p style="font-size:13px;color:var(--texto-suave);margin:0">Te la entrega Vinculación.</p>`)
+                                : `<p style="font-size:13px;color:var(--texto-suave);margin:0">${P ? 'La entrega Vinculación.' : 'Te la entrega Vinculación.'}</p>`)
               : (u?.ruta ? `<p style="font-size:12.5px;color:var(--texto-suave);margin:0 0 10px">${escapar(u.archivo_nombre || 'archivo')} · subido el ${fecha(String(u.creado).slice(0, 10))}</p>
-                           <button class="boton tenue chico ssVer" data-ruta="${escapar(u.ruta)}" style="margin-bottom:${puedeSubir ? '12px' : '0'}">Ver lo que subí</button>` : '')}
+                           <button class="boton tenue chico ssVer" data-ruta="${escapar(u.ruta)}" style="margin-bottom:${puedeSubir ? '12px' : '0'}">${P ? 'Ver documento' : 'Ver lo que subí'}</button>` : '')}
             ${puedeSubir ? `<label style="font-size:13px;font-weight:600;display:block;margin:4px 0 6px">${u ? 'Subir la versión corregida' : 'Subir archivo'}</label>
               <input type="file" class="ssArchivo" accept="application/pdf,.pdf" style="width:100%;font-size:13px">
               <p style="margin-top:7px;font-size:12.5px;color:var(--texto-suave)">Formato: PDF, máximo 5 MB.</p>` : ''}
@@ -3006,6 +3074,33 @@ async function verServicio(){
         </div>`;
       }).join('')}
     </div>`;
+
+  // Elegir lugar y programa
+  const engancharDestino = () => {
+    const sel = $('#ssLugar'); if(!sel) return;
+    sel.addEventListener('change', () => { $('#ssOtroCaja').style.display = sel.value === 'Otro' ? '' : 'none'; });
+    $('#ssGuardarDestino').addEventListener('click', async () => {
+      const lugar = sel.value, lugar_otro = ($('#ssOtro')?.value || '').trim(), programa = $('#ssPrograma').value;
+      const aviso = $('#ssDestinoRecado');
+      if(!lugar){ aviso.innerHTML = '<div class="recado mal">Elige el lugar.</div>'; return; }
+      if(lugar === 'Otro' && lugar_otro.length < 3){ aviso.innerHTML = '<div class="recado mal">Escribe el nombre del lugar.</div>'; return; }
+      if(!programa){ aviso.innerHTML = '<div class="recado mal">Elige el programa.</div>'; return; }
+      const btn = $('#ssGuardarDestino'); btn.disabled = true;
+      aviso.innerHTML = '<div class="recado ojo">Guardando…</div>';
+      const res = await llamar('servicio-social', {accion:'elegir', token:sesion.token, lugar, lugar_otro, programa});
+      if(!res.ok){ aviso.innerHTML = `<div class="recado mal">${escapar(res.error || 'No se pudo guardar.')}</div>`; btn.disabled = false; return; }
+      aviso.innerHTML = '<div class="recado bien">Listo, quedó guardado.</div>';
+      revisarServicio();
+      setTimeout(() => irA('servicio'), 900);
+    });
+  };
+  engancharDestino();
+  $('#ssCambiarDestino')?.addEventListener('click', e => {
+    e.target.remove();
+    $('#ssDestinoEditar').innerHTML = formaDestino(r);
+    engancharDestino();
+    $('#ssDestino').scrollIntoView({behavior:'smooth', block:'start'});
+  });
 
   // Botones (directos sobre cada elemento: no se acumulan entre visitas)
   $$('#vista .ssVer').forEach(b => b.addEventListener('click', async () => {
@@ -3041,8 +3136,8 @@ async function verServicio(){
     }
   }));
 
-  // Avisos vistos
-  if(avisos.some(a => !a.leida)){
+  // Avisos vistos (solo cuando los ve el alumno)
+  if(!P && avisos.some(a => !a.leida)){
     llamar('servicio-social', {accion:'vistos', token:sesion.token}).then(() => { ssSinLeer = 0; ponerCuenta('servicio', 0); }).catch(() => {});
   }
 }
@@ -3491,6 +3586,8 @@ function cambiarHijo(id){
   ponerAvatar(null, sesion.alumno.nombre);
   pintarBarraPadre();
   actualizarPendientes();
+  ssInscrito = false; ssEstado = null; ssSinLeer = 0;
+  revisarServicio();
   irA('inicio');
 }
 

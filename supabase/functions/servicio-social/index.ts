@@ -14,6 +14,10 @@
 //       subir   → entrega el PDF del paso que le toca
 //       url     → enlace temporal a un PDF SUYO o a un formato
 //       vistos  → marca sus avisos de servicio social como leídos
+//       elegir  → elige lugar y programa (mientras el oficio no esté aprobado)
+//
+//     Papás y tutores (con { padre: true, token, alumno_id }) solo pueden
+//     consultar: estado y url, y únicamente de un hijo vinculado a su celular.
 //
 //  2) Del PORTAL DOCENTE (con la llave secreta compartida, la misma que ya
 //     usa la asistencia). Solo la usan Dirección y Vinculación, a través de
@@ -78,6 +82,24 @@ async function alumnoDeSesion(token: unknown) {
   return al?.matricula ? { id: al.id, matricula: String(al.matricula) } : null;
 }
 
+// Papá/tutor: misma validación que "portal-padres" (celular vinculado y
+// hijo vinculado a ese celular; los alumnos dados de baja no se muestran)
+async function alumnoDePadre(token: unknown, alumnoId: unknown) {
+  if (!token || String(token).length < 20) return null;
+  const { data: t } = await db.from("tutores").select("id")
+    .eq("token_hash", await sha256(String(token))).maybeSingle();
+  if (!t) return null;
+  const id = Number(alumnoId);
+  if (!Number.isInteger(id) || id <= 0) return null;
+  const { data: v } = await db.from("tutor_alumno").select("id")
+    .eq("tutor_id", t.id).eq("alumno_id", id).maybeSingle();
+  if (!v) return null;
+  const { data: al } = await db.from("alumnos").select("id, matricula, estatus").eq("id", id).maybeSingle();
+  const est = String(al?.estatus ?? "");
+  if (!al?.matricula || est.startsWith("BAJA") || est === "EGRESADO") return null;
+  return { id: al.id, matricula: String(al.matricula) };
+}
+
 async function rpcDocente(nombre: string, args: Record<string, unknown>) {
   const r = await fetch(`${DOCENTE_URL}/rest/v1/rpc/${nombre}`, {
     method: "POST",
@@ -135,8 +157,16 @@ Deno.serve(async (req) => {
       return responder({ error: "Acción no reconocida." }, 400);
     }
 
-    // ================= Llamadas del ALUMNO =================
-    const alumno = await alumnoDeSesion(cuerpo.token);
+    // ================= Llamadas del ALUMNO (o de su papá/tutor) =================
+    const esPadre = cuerpo.padre === true;
+    if (esPadre && !["estado", "url"].includes(accion)) {
+      return responder({ ok: false, error: "Solo consulta." }, 403);
+    }
+    const alumno = esPadre
+      ? await alumnoDePadre(cuerpo.token, cuerpo.alumno_id)
+      : await alumnoDeSesion(cuerpo.token);
+    // (al papá nunca se le responde 401: su portal lo tomaría como celular desvinculado)
+    if (!alumno && esPadre) return responder({ ok: false, error: "No disponible." }, 403);
     if (!alumno) return responder({ ok: false, error: "Sesion expirada. Vuelve a entrar." }, 401);
 
     if (accion === "estado") {
@@ -190,6 +220,16 @@ Deno.serve(async (req) => {
         return responder({ ok: false, error: "No tienes acceso a ese archivo." }, 403);
       }
       return responder({ ok: true, url: await enlace(ruta) });
+    }
+
+    if (accion === "elegir") {
+      const r = await rpcDocente("ss_elegir_destino", {
+        p_matricula: alumno.matricula, p_llave: llave,
+        p_lugar: String(cuerpo.lugar || ""), p_lugar_otro: String(cuerpo.lugar_otro || "").slice(0, 120),
+        p_programa: String(cuerpo.programa || ""),
+      });
+      if (!r?.ok) return responder({ ok: false, error: r?.error || "No se pudo guardar." }, 400);
+      return responder({ ok: true });
     }
 
     if (accion === "vistos") {
