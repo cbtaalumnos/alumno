@@ -2958,23 +2958,26 @@ function formaDestino(r){
   return `<div class="tarjeta" id="ssDestino" style="margin-bottom:14px">
     <h3>${r.lugar ? 'Cambiar lugar o programa' : '¿Dónde harás tu servicio social?'}</h3>
     <div class="cuerpo">
-      <label style="font-size:13px;font-weight:600;display:block;margin:0 0 6px">Lugar donde lo realizas</label>
-      <select id="ssLugar" style="width:100%;font-size:15px;padding:10px;border-radius:10px;border:1px solid var(--linea, #D1D1D6);background:var(--fondo-campo, #fff);color:inherit">
-        <option value="">— Elige el lugar —</option>
-        ${LUGARES_SS.map(l => `<option ${r.lugar === l ? 'selected' : ''}>${escapar(l)}</option>`).join('')}
-      </select>
-      <div id="ssOtroCaja" style="margin-top:10px;${r.lugar === 'Otro' ? '' : 'display:none'}">
-        <label style="font-size:13px;font-weight:600;display:block;margin:0 0 6px">Nombre del lugar</label>
-        <input id="ssOtro" maxlength="120" value="${escapar(r.lugar_otro || '')}" placeholder="Escribe el nombre del lugar"
-          style="width:100%;font-size:15px;padding:10px;border-radius:10px;border:1px solid var(--linea, #D1D1D6);background:var(--fondo-campo, #fff);color:inherit;box-sizing:border-box">
+      <div class="campo" style="margin-top:0">
+        <label for="ssLugar">Lugar donde lo realizas</label>
+        <select id="ssLugar">
+          <option value="">— Elige el lugar —</option>
+          ${LUGARES_SS.map(l => `<option ${r.lugar === l ? 'selected' : ''}>${escapar(l)}</option>`).join('')}
+        </select>
       </div>
-      <label style="font-size:13px;font-weight:600;display:block;margin:12px 0 6px">Programa</label>
-      <select id="ssPrograma" style="width:100%;font-size:15px;padding:10px;border-radius:10px;border:1px solid var(--linea, #D1D1D6);background:var(--fondo-campo, #fff);color:inherit">
-        <option value="">— Elige el programa —</option>
-        ${Object.entries(PROGRAMAS_SS).map(([c, n]) => `<option value="${c}" ${r.programa === c ? 'selected' : ''}>${c} · ${escapar(n)}</option>`).join('')}
-      </select>
-      <p style="margin:8px 0 0;font-size:12.5px;color:var(--texto-suave)">Puedes cambiarlo mientras Vinculación no apruebe tu Oficio de Solicitud.</p>
-      <button class="boton" id="ssGuardarDestino" style="margin-top:12px;width:100%">Guardar</button>
+      <div class="campo" id="ssOtroCaja" style="${r.lugar === 'Otro' ? '' : 'display:none'}">
+        <label for="ssOtro">Nombre del lugar</label>
+        <input id="ssOtro" maxlength="120" value="${escapar(r.lugar_otro || '')}" placeholder="Escribe el nombre del lugar">
+      </div>
+      <div class="campo">
+        <label for="ssPrograma">Programa</label>
+        <select id="ssPrograma">
+          <option value="">— Elige el programa —</option>
+          ${Object.entries(PROGRAMAS_SS).map(([c, n]) => `<option value="${c}" ${r.programa === c ? 'selected' : ''}>${c} · ${escapar(n)}</option>`).join('')}
+        </select>
+        <p class="pista">Puedes cambiarlo mientras Vinculación no apruebe tu Oficio de Solicitud.</p>
+      </div>
+      <button class="boton" id="ssGuardarDestino" style="margin-top:14px;width:100%">Guardar</button>
       <div id="ssDestinoRecado"></div>
     </div>
   </div>`;
